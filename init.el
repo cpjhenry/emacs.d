@@ -1380,7 +1380,10 @@
 	     gfm-mode
 	     markdown-preview)
   :init	(setopt markdown-hide-urls t)
-  :config (add-to-list 'markdown-uri-types "gemini"))
+  :config
+  (add-to-list 'markdown-uri-types "gemini")
+  (set-face-attribute 'markdown-table-face nil
+                      :inherit 'default))
 
 ;; Text utilities
 (load "text-functions" nil 'nomessage)
@@ -2306,6 +2309,11 @@ Report the number of fractions replaced."
   (when (featurep 'ido)
     (add-to-list 'ido-ignore-buffers
                  "^\\*nov unzip\\*$")))
+
+(use-package zmachine ; usr/
+  :if *natasha*
+  :ensure nil
+  :commands (zmachine zmachine-update-catalogue))
 
 (when *gnu*
 	(setq browse-url-secondary-browser-function 'browse-url-generic
