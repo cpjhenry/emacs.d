@@ -97,6 +97,7 @@
 
   ;; Disable suspend-frame
   (keymap-global-unset "C-z")
+  (keymap-global-unset "C-x C-z")
 
   ;; Line movement
   (keymap-global-set "<home>" nil) ; 'move-beginning-of-line
@@ -1230,8 +1231,10 @@
                 (when (bound-and-true-p visual-fill-column-mode)
                   (visual-fill-column-adjust)))))
 
-(if my/emacs-30-p (global-visual-wrap-prefix-mode)
-  (use-package adaptive-wrap :hook (visual-line-mode . adaptive-wrap-prefix-mode)))
+(if (fboundp 'global-visual-wrap-prefix-mode)
+    (global-visual-wrap-prefix-mode 1)
+  (use-package adaptive-wrap
+    :hook (visual-line-mode . adaptive-wrap-prefix-mode)))
 
 (use-package unfill
   :bind (("M-q" . unfill-toggle)))
@@ -2313,7 +2316,10 @@ Report the number of fractions replaced."
 (use-package zmachine ; usr/
   :if *natasha*
   :ensure nil
-  :commands (zmachine zmachine-update-catalogue))
+  :commands (zmachine
+             zmachine-list-games
+             zmachine-update-catalogue)
+  :bind ("C-c g" . zmachine-list-games))
 
 (when *gnu*
 	(setq browse-url-secondary-browser-function 'browse-url-generic
@@ -2482,9 +2488,6 @@ Report the number of fractions replaced."
 
 (keymap-global-set "<remap> <mark-word>" 'mark-whole-word)
 (keymap-global-set "<remap> <forward-word>" 'forward-to-word)
-
-;; Disable alternate suspend-frame
-(keymap-global-unset "C-x C-z")
 
 ;; Disable the "numeric argument". Prefer universal argument (C-u) prefix.
 (dolist (prefix '("C-" "M-" "C-M-"))

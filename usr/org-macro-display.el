@@ -33,7 +33,7 @@
     ("\\second{}" . "(2nd)")
     ("\\third{}" . "(3rd)")
     ("#+LATEX: \\clearpage" . "=====")
-    ("#+LATEX: \\newpage" . "=====")
+    ("#+LATEX: \\newpage" . "(newpage)")
     ("#+LATEX: \\asterism" . "* * *")
     ("#+LATEX: \\dinkus" . "* * *")
     ("{{{ditto}}}" . "〃")

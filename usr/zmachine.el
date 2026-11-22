@@ -67,6 +67,15 @@
                    zmachine-directories
                    path-separator))
 
+(defun zmachine--save-directory (file)
+  "Return the iCloud save directory for story FILE.
+Create the directory if necessary."
+  (let ((dir (expand-file-name
+              (concat (file-name-nondirectory file) ".d/")
+              zmachine-save-directory)))
+    (make-directory dir t)
+    dir))
+
 (defun zmachine-xml-child (node name)
   "Return the first XML child of NODE named NAME."
   (when node
@@ -159,6 +168,41 @@
                "^IFID: +\\([^[:space:]]+\\)" nil t)
           (match-string-no-properties 1))))))
 
+(defun zmachine--format (file)
+  "Return the actual Z-machine format of story FILE.
+Handle both raw Z-code files and Blorb containers."
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (let ((version
+           (if (and (>= (buffer-size) 12)
+                    (string= (buffer-substring 1 5) "FORM")
+                    (string= (buffer-substring 9 13) "IFRS"))
+               ;; Blorb: locate the embedded ZCOD chunk.
+               (let ((pos 13)
+                     (found nil))
+                 (while (and (not found)
+                             (<= (+ pos 7) (point-max)))
+                   (let* ((type (buffer-substring pos (+ pos 4)))
+                          (size (buffer-substring
+                                 (+ pos 4) (+ pos 8)))
+                          (length
+                           (cl-reduce
+                            (lambda (n byte) (+ (* n 256) byte))
+                            (string-to-list size)
+                            :initial-value 0)))
+                     (when (and (string= type "ZCOD")
+                                (> length 0)
+                                (< (+ pos 8) (point-max)))
+                       (setq found (char-after (+ pos 8))))
+                     (setq pos (+ pos 8 length (% length 2)))))
+                 found)
+             ;; Ordinary Z-code: version is the first byte.
+             (char-after (point-min)))))
+      (if (and version (<= 1 version 8))
+          (format "Z%d" version)
+        "Unknown"))))
+
 (defun zmachine--sort-title (title)
   "Return TITLE normalized for bibliographic sorting."
   (downcase
@@ -167,57 +211,108 @@
     ""
     title t t)))
 
-(defun zmachine-read-story ()
-  "Select a Z-machine story using its bibliographic title."
-  (let ((titles (zmachine-titles))
-        (candidates nil)
+(defun zmachine--metadata ()
+  "Return a hash table of iFiction metadata indexed by IFID."
+  (let ((table (make-hash-table :test #'equal)))
+    (when (file-readable-p zmachine-catalogue)
+      (dolist (root (xml-parse-file zmachine-catalogue))
+        (dolist (story (xml-node-children root))
+          (when (and (consp story)
+                     (string-suffix-p
+                      "story" (symbol-name (xml-node-name story))))
+            (let* ((ident (zmachine-xml-child
+                           story "identification"))
+                   (biblio (zmachine-xml-child
+                            story "bibliographic"))
+                   (record
+                    (list
+                     :title (zmachine-xml-text
+                             (zmachine-xml-child biblio "title"))
+                     :author (zmachine-xml-text
+                              (zmachine-xml-child biblio "author"))
+                     :year (zmachine-xml-text
+                            (zmachine-xml-child
+                             biblio "firstpublished"))
+                     :description (zmachine-xml-text
+                                   (zmachine-xml-child
+                                    biblio "description")))))
+              (when ident
+                (dolist (child (xml-node-children ident))
+                  (when (and (consp child)
+                             (string-suffix-p
+                              "ifid"
+                              (symbol-name (xml-node-name child))))
+                    (when-let* ((ifid (zmachine-xml-text child)))
+                      (puthash ifid record table))))))))))
+    table))
+
+(defun zmachine--games ()
+  "Return the available Z-machine games with bibliographic metadata."
+  (let ((metadata (zmachine--metadata))
+        (games nil)
         (case-fold-search t)
         (regexp "\\.\\(z[1-8]\\|zblorb\\|blorb\\|dat\\)\\'"))
     (dolist (dir zmachine-directories)
       (when (file-directory-p dir)
         (dolist (file (directory-files-recursively dir regexp))
           (let* ((ifid (zmachine-ifid file))
-                 (title (and ifid (gethash ifid titles)))
-                 (relative (file-relative-name file dir))
-                 (label (concat (format "%s  [%s/%s]"
-					(or title (file-name-base file))
-					(file-name-nondirectory
-					 (directory-file-name dir))
-					relative)
-				(if (and ifid (not title))
-				    (format " IFID: %s" ifid)
-				  ""))))
-            (push (cons label file) candidates)))))
+                 (record (and ifid (gethash ifid metadata)))
+                 (title (or (plist-get record :title)
+                            (file-name-base file))))
+            (push
+             (list :file file
+                   :directory (file-name-nondirectory
+                               (directory-file-name dir))
+                   :relative (file-relative-name file dir)
+                   :ifid ifid
+                   :title title
+                   :author (plist-get record :author)
+                   :year (plist-get record :year)
+                   :description (plist-get record :description)
+                   :format (zmachine--format file))
+             games)))))
+    (nreverse games)))
+
+(defun zmachine-read-story ()
+  "Select a Z-machine story using its bibliographic title."
+  (let ((candidates nil))
+    (dolist (game (zmachine--games))
+      (let ((title (plist-get game :title))
+            (dir (plist-get game :directory))
+            (relative (plist-get game :relative))
+            (ifid (plist-get game :ifid))
+            (file (plist-get game :file)))
+        (push
+         (cons
+          (concat
+           (format "%s  [%s/%s]" title dir relative)
+           (if (and ifid
+                    (not (gethash ifid (zmachine-titles))))
+               (format " IFID: %s" ifid)
+             ""))
+          file)
+         candidates)))
     (unless candidates
       (user-error "No Z-machine stories found"))
+    (setq candidates
+          (sort candidates
+                (lambda (a b)
+                  (string-lessp
+                   (zmachine--sort-title (car a))
+                   (zmachine--sort-title (car b))))))
     (cdr
      (assoc
       (completing-read
        "Z-machine story: "
        (lambda (string pred action)
-	 (if (eq action 'metadata)
+         (if (eq action 'metadata)
              '(metadata
                (display-sort-function . identity)
                (cycle-sort-function . identity))
-	   (complete-with-action
-            action
-            (sort candidates
-		  (lambda (a b)
-                    (string-lessp
-                     (zmachine--sort-title (car a))
-                     (zmachine--sort-title (car b)))))
-            string pred)))
+           (complete-with-action
+            action candidates string pred)))
        nil t)
       candidates))))
-
-(defun zmachine--save-directory (file)
-  "Return the iCloud save directory for story FILE.
-Create the directory if necessary."
-  (let ((dir (expand-file-name
-              (concat (file-name-nondirectory file) ".d/")
-              zmachine-save-directory)))
-    (make-directory dir t)
-    dir))
 
 (defun zmachine-quit ()
   "Terminate the running Z-machine interpreter."
@@ -355,9 +450,140 @@ Return non-nil only if the response contains a matching record."
 	  (message "Z-Machine catalogue scan complete"))
       (delete-directory tempdir t))))
 
+;;; Z-Machine game catalogue
+
+(require 'tabulated-list)
+
+(defvar-local zmachine--catalogue-games nil
+  "Games displayed in the current Z-machine catalogue.")
+
+(defvar zmachine-list-mode-map
+  (let ((map (make-sparse-keymap)))
+    (set-keymap-parent map tabulated-list-mode-map)
+    (define-key map (kbd "RET") #'zmachine-list-play)
+    (define-key map (kbd "i") #'zmachine-describe-game)
+    (define-key map (kbd "f") #'zmachine-list-dired)
+    map)
+  "Keymap for `zmachine-list-mode'.")
+
+(define-derived-mode zmachine-list-mode tabulated-list-mode
+  "Z-Machine Games"
+  "Major mode for browsing a Z-machine game catalogue."
+  (setq tabulated-list-format
+        [("Directory" 12 t)
+         ("Title"     48 t)
+         ("Author"    25 t)
+         ("Year"      12 t)
+         ("Format"     8 t)])
+  (setq tabulated-list-padding 2)
+  (setq tabulated-list-sort-key nil)
+  (add-hook 'tabulated-list-revert-hook
+            #'zmachine-list-refresh nil t)
+  (tabulated-list-init-header))
+
+(defun zmachine--game-lessp (a b)
+  "Return non-nil if game A precedes game B bibliographically."
+  (let ((dir-a (downcase (plist-get a :directory)))
+        (dir-b (downcase (plist-get b :directory))))
+    (if (string= dir-a dir-b)
+        (string-lessp
+         (zmachine--sort-title (plist-get a :title))
+         (zmachine--sort-title (plist-get b :title)))
+      (string-lessp dir-a dir-b))))
+
+(defun zmachine-list-refresh ()
+  "Refresh the Z-machine catalogue entries."
+  (setq zmachine--catalogue-games
+        (sort (zmachine--games) #'zmachine--game-lessp))
+  (setq tabulated-list-entries
+        (mapcar
+         (lambda (game)
+           (list
+            (plist-get game :file)
+            (vector
+             (plist-get game :directory)
+             (plist-get game :title)
+             (or (plist-get game :author) "")
+             (or (plist-get game :year) "")
+             (plist-get game :format))))
+         zmachine--catalogue-games))
+  (setq tabulated-list-sort-key nil))
+
+(defun zmachine-list-games ()
+  "Display the available Z-machine games in a catalogue."
+  (interactive)
+  (let ((buffer (get-buffer-create "*Z-Machine Games*")))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'zmachine-list-mode)
+        (zmachine-list-mode))
+      (zmachine-list-refresh)
+      (tabulated-list-print t))
+    (pop-to-buffer buffer)))
+
+(defun zmachine--game-at-point ()
+  "Return the catalogue record at point."
+  (let ((file (tabulated-list-get-id)))
+    (or (cl-find file zmachine--catalogue-games
+                 :key (lambda (game) (plist-get game :file))
+                 :test #'equal)
+        (user-error "No game on this line"))))
+
+(defun zmachine-list-play ()
+  "Play the Z-machine game at point."
+  (interactive)
+  (zmachine (plist-get (zmachine--game-at-point) :file)))
+
+(defun zmachine-list-dired ()
+  "Visit the selected game's directory in Dired."
+  (interactive)
+  (dired (file-name-directory
+          (plist-get (zmachine--game-at-point) :file))))
+
+(defun zmachine--format-description (description)
+  "Format HTML paragraph and line breaks in DESCRIPTION."
+  (with-temp-buffer
+    (insert description)
+    (goto-char (point-min))
+    (while (re-search-forward
+            "<br[[:space:]]*/?>" nil t)
+      (replace-match "\n\n" t t))
+    (string-trim (buffer-string))))
+
+(defun zmachine-describe-game ()
+  "Display bibliographic details of the game at point."
+  (interactive)
+  (let* ((game (zmachine--game-at-point))
+         (buffer (get-buffer-create "*Z-Machine Info*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert
+         (format "%s\n\n" (plist-get game :title))
+         (format "Author:      %s\n"
+                 (or (plist-get game :author) "Unknown"))
+         (format "Published:   %s\n"
+                 (or (plist-get game :year) "Unknown"))
+         (format "Directory:   %s\n"
+                 (plist-get game :directory))
+         (format "Format:      %s\n"
+                 (plist-get game :format))
+         (format "IFID:        %s\n"
+                 (or (plist-get game :ifid) "Unknown"))
+         (format "Story file:  %s\n"
+                 (plist-get game :file)))
+        (when-let* ((description
+		     (plist-get game :description)))
+	  (insert "\nDescription:\n\n"
+		  (zmachine--format-description description)
+		  "\n"))
+        (goto-char (point-min))
+        (special-mode)
+	(visual-line-mode 1)))
+    (display-buffer buffer)))
+
 (provide 'zmachine)
 
 ;;; zmachine.el ends here
 
 ; LocalWords:  zmachine py xdigit ZMachine nMerging nStory nRecords
-; LocalWords:  nUnresolved
+; LocalWords:  nUnresolved firstpublished br nDescription
