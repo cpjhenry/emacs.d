@@ -128,7 +128,7 @@ Create the directory if necessary."
      (xml-node-children node))))
 
 (defun zmachine-xml-text (node)
-  "Return textual content of XML NODE, decoding numeric entities."
+  "Return textual content of XML NODE, decoding HTML entities."
   (when node
     (let ((text
            (string-trim
@@ -136,19 +136,31 @@ Create the directory if necessary."
                        (cl-remove-if-not
                         #'stringp (xml-node-children node))
                        ""))))
-      (replace-regexp-in-string
-       "&#\\(x[[:xdigit:]]+\\|[0-9]+\\);"
-       (lambda (entity)
-         (let ((code
-                (if (string-prefix-p "&#x" entity)
-                    (string-to-number
-                     (substring entity 3 -1) 16)
-                  (string-to-number
-                   (substring entity 2 -1)))))
-           (if (<= 0 code #x10FFFF)
-               (char-to-string code)
-             entity)))
-       text t t))))
+      (with-temp-buffer
+        (insert text)
+        (goto-char (point-min))
+        (while (re-search-forward
+                "&\\(#x[[:xdigit:]]+\\|#[0-9]+\\|[[:alpha:]]+\\);" nil t)
+          (let* ((entity (match-string 1))
+                 (replacement
+                  (cond
+                   ((string-prefix-p "#x" entity)
+                    (char-to-string
+                     (string-to-number (substring entity 2) 16)))
+                   ((string-prefix-p "#" entity)
+                    (char-to-string
+                     (string-to-number (substring entity 1))))
+                   (t
+		    (cdr (assoc entity
+				'(("quot" . "\"")
+				  ("apos" . "'")
+				  ("amp"  . "&")
+				  ("lt"   . "<")
+				  ("gt"   . ">")
+				  ("nbsp" . " "))))))))
+            (when replacement
+              (replace-match replacement t t))))
+        (buffer-string)))))
 
 (defun zmachine-titles ()
   "Return a hash table mapping story IFIDs to titles."
@@ -244,6 +256,13 @@ Handle both raw Z-code files and Blorb containers."
    "\\`\\(a\\|an\\|the\\) +"
    ""
    (downcase title) t t))
+
+(defun zmachine--year (date)
+  "Return the four-digit year from DATE, or an empty string."
+  (if (and date
+           (string-match "\\`[0-9]\\{4\\}" date))
+      (match-string 0 date)
+    ""))
 
 (defun zmachine--metadata ()
   "Return a hash table of iFiction metadata indexed by IFID."
@@ -504,11 +523,11 @@ Return non-nil only if the response contains a matching record."
   "Z-Machine Games"
   "Major mode for browsing a Z-machine game catalogue."
   (setq tabulated-list-format
-        [("Directory" 12 t)
-         ("Title"     48 t)
-         ("Author"    25 t)
-         ("Year"      12 t)
-         ("Format"     8 t)])
+      [("Directory" 12 t :pad-right 2)
+       ("Title"     45 t :pad-right 2)
+       ("Author"    35 t :pad-right 2)
+       ("Year"       6 t :pad-right 2)
+       ("Format"     8 t)])
   (setq tabulated-list-padding 2)
   (setq tabulated-list-sort-key nil)
   (add-hook 'tabulated-list-revert-hook
@@ -538,7 +557,7 @@ Return non-nil only if the response contains a matching record."
              (plist-get game :directory)
              (plist-get game :title)
              (or (plist-get game :author) "")
-             (or (plist-get game :year) "")
+             (zmachine--year (plist-get game :year))
              (plist-get game :format))))
          zmachine--catalogue-games))
   (setq tabulated-list-sort-key nil))
