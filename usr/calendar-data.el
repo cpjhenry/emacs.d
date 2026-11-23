@@ -46,9 +46,7 @@ When nil, include all available calendars."
   :type 'natnum
   :group 'calendar-data)
 
-(defcustom calendar-data-title-transforms
-  '(("12EB269D-571F-470E-B851-4C0B5C65B8E8"
-     (", and yard trimmings\\'" . "")))
+(defcustom calendar-data-title-transforms nil
   "Calendar-specific regexp substitutions for event titles.
 
 Each entry associates a calendar ID with a list of

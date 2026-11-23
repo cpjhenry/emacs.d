@@ -1983,12 +1983,6 @@ Report the number of fractions replaced."
              calendar-data-refresh-if-stale)
   :custom
   (calendar-data-file cpj/calendar-data-file)
-  (calendar-data-calendar-names
-   (list user-gmail
-	 "Birthdays"
-	 "Home"
-	 "Family"
-	 "Garbage & Recycling"))
   (calendar-data-past-days 30)
   (calendar-data-future-days 365))
 
