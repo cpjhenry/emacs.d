@@ -1236,6 +1236,11 @@
   (use-package adaptive-wrap
     :hook (visual-line-mode . adaptive-wrap-prefix-mode)))
 
+(use-package normalize-text ; usr/
+  :ensure nil
+  :bind (:map text-mode-map
+              ("C-c x n" . normalize-text-dwim)))
+
 (use-package unfill
   :bind (("M-q" . unfill-toggle)))
 
@@ -1391,7 +1396,6 @@
 ;; Text utilities
 (load "text-functions" nil 'nomessage)
 (require 'number-lines)
-(require 'normalize-text)
 (require 'replace-garbage-chars)
 
 
@@ -2319,7 +2323,9 @@ Report the number of fractions replaced."
   :commands (zmachine
              zmachine-list-games
              zmachine-update-catalogue)
-  :bind ("C-c g" . zmachine-list-games))
+  :bind ("C-c g" . zmachine-list-games)
+  :custom
+  (zmachine-directories '("~/Documents/Games/Infocom")))
 
 (when *gnu*
 	(setq browse-url-secondary-browser-function 'browse-url-generic
@@ -2551,7 +2557,6 @@ Report the number of fractions replaced."
 (keymap-global-set "C-c x #"	'number-lines-dwim)
 (keymap-global-set "C-c x b"	'flush-blank-lines)
 (keymap-global-set "C-c x g"	'replace-garbage-chars)
-(keymap-global-set "C-c x n"	'normalize-text-dwim)
 (which-key-alias "C-c x" "text")
 
 (keymap-global-set "C-c z"	'my/agenda)

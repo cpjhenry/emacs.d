@@ -55,14 +55,17 @@ Removes leading whitespace, trailing whitespace, collapses runs of
 2+ literal spaces to one space, and collapses multiple blank lines
 to a single blank line.
 
-Tabs are left untouched.  In non-Org text buffers, leading `* '
-list markers are converted to `- '.  In Org buffers, internal
+Tabs are left untouched. In non-Org text buffers, leading `* '
+list markers are converted to `- '. In Org buffers, internal
 space-collapsing is skipped in tables, src blocks, and fixed-width
 regions."
   (interactive
    (if (use-region-p)
        (list (region-beginning) (region-end))
      (list (point-min) (point-max))))
+  (unless (or (derived-mode-p 'text-mode)
+              (eq major-mode 'fundamental-mode))
+    (user-error "Not a text or Fundamental mode buffer"))
   (save-excursion
     (save-restriction
       (narrow-to-region beg end)
@@ -106,4 +109,5 @@ regions."
 	(replace-match "\n\n")))))
 
 (provide 'normalize-text)
+
 ;;; normalize-text.el ends here

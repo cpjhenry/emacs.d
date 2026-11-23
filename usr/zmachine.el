@@ -9,16 +9,27 @@
 
 ;;; Commentary:
 
-;; Play Z-machine interactive fiction in Emacs using Frotz.
+;; Z-machine interactive fiction library for Emacs, using Frotz.
 ;;
-;; Story files are discovered through configurable directories and
-;; identified using the Treaty of Babel interpreter metadata tools.
-;; Bibliographic titles are obtained from a local iFiction catalogue
-;; and presented through Emacs completion.
+;; Story files are discovered in configurable directories and
+;; identified using Babel's implementation of the Treaty of Babel.
+;; Bibliographic metadata is read from a local iFiction catalogue
+;; and presented through Emacs completion or an interactive,
+;; sortable game catalogue.
+;;
+;; Both interfaces use a shared game inventory, containing titles,
+;; authors, publication dates, descriptions, IFIDs, and actual
+;; Z-machine versions. Game titles are sorted bibliographically,
+;; ignoring leading articles.
 ;;
 ;; Missing bibliographic records can be retrieved from the
 ;; Interactive Fiction Database (IFDB) and merged into the local
 ;; catalogue using an external Python script.
+;;
+;; Frotz runs in an Emacs terminal buffer, which is automatically
+;; closed when the interpreter exits. Saved games use the Quetzal
+;; format and are stored in per-game directories, optionally
+;; shared through iCloud Drive with Frotz on iPadOS.
 ;;
 ;; Requirements:
 ;;   - Frotz, for playing games
@@ -27,17 +38,37 @@
 ;;   - merge-ifiction.py, for merging iFiction records
 ;;
 ;; Commands:
-;;   `zmachine'                  Play a Z-machine story.
-;;   `zmachine-quit'             Terminate the running game.
+;;   `zmachine' Select and play a game.
+;;   `zmachine-list-games' Browse the game catalogue.
 ;;   `zmachine-update-catalogue' Retrieve missing metadata.
 ;;
-;; The ZCODE_PATH environment variable is set from
-;; `zmachine-directories' when this module is loaded.
+;; Game catalogue:
+;;   RET Play the selected game.
+;;   i Display bibliographic information.
+;;   f Open the story directory in Dired.
+;;   g Refresh the catalogue.
+;;   q Close the catalogue.
+;;
+;; Running games:
+;;   C-c C-q Terminate Frotz and close the game buffer.
+;;
+;; Configuration:
+;;   `zmachine-directory' Base directory for game metadata.
+;;   `zmachine-directories' Directories containing story files.
+;;   `zmachine-catalogue' Local iFiction catalogue.
+;;   `zmachine-save-directory' Directory for Quetzal saves.
+;;
+;; ZCODE_PATH is exported from `zmachine-directories' when
+;; the module is loaded.
+;;
+;; Catalogue metadata is parsed once per inventory scan, avoiding
+;; repeated XML processing during game selection.
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'tabulated-list)
 (require 'xml)
 
 ;;; Z-Machine — Frotz
@@ -46,11 +77,23 @@
   (expand-file-name "~/Documents/Games/")
   "Base directory for Z-machine games and metadata.")
 
-(defvar zmachine-directories
-  (mapcar #'expand-file-name
-          '("~/Documents/Games/Infocom"
-            "~/Documents/Games/z-code"))
-  "Directories containing Z-machine story files.")
+(defun zmachine--set-directories (symbol value)
+  "Set SYMBOL to VALUE and update ZCODE_PATH."
+  (set-default symbol value)
+  (setenv "ZCODE_PATH"
+          (mapconcat #'expand-file-name value path-separator)))
+
+(defcustom zmachine-directories
+  '("~/Documents/Games/Infocom"
+    "~/Documents/Games/z-code")
+  "Directories containing Z-machine story files."
+  :type '(repeat directory)
+  :group 'zmachine
+  :set #'zmachine--set-directories)
+
+;; Export the story search path to Frotz.
+(zmachine--set-directories
+ 'zmachine-directories zmachine-directories)
 
 (defvar zmachine-catalogue
   (expand-file-name "babel.ifiction" zmachine-directory)
@@ -60,12 +103,6 @@
   (expand-file-name
    "~/Library/Mobile Documents/iCloud~com~flippencorp~frotz/Documents/Saves/")
   "Directory for Quetzal saves shared with Frotz on iPadOS.")
-
-;; Export the story search path to Frotz.
-(setenv "ZCODE_PATH"
-        (mapconcat #'identity
-                   zmachine-directories
-                   path-separator))
 
 (defun zmachine--save-directory (file)
   "Return the iCloud save directory for story FILE.
@@ -89,8 +126,6 @@ Create the directory if necessary."
                     "[:}]")))
              name)))
      (xml-node-children node))))
-
-(require 'shr)
 
 (defun zmachine-xml-text (node)
   "Return textual content of XML NODE, decoding numeric entities."
@@ -205,11 +240,10 @@ Handle both raw Z-code files and Blorb containers."
 
 (defun zmachine--sort-title (title)
   "Return TITLE normalized for bibliographic sorting."
-  (downcase
-   (replace-regexp-in-string
-    "\\`\\(a\\|an\\|the\\) +"
-    ""
-    title t t)))
+  (replace-regexp-in-string
+   "\\`\\(a\\|an\\|the\\) +"
+   ""
+   (downcase title) t t))
 
 (defun zmachine--metadata ()
   "Return a hash table of iFiction metadata indexed by IFID."
@@ -265,6 +299,7 @@ Handle both raw Z-code files and Blorb containers."
                                (directory-file-name dir))
                    :relative (file-relative-name file dir)
                    :ifid ifid
+                   :catalogued (and record t)
                    :title title
                    :author (plist-get record :author)
                    :year (plist-get record :year)
@@ -281,13 +316,13 @@ Handle both raw Z-code files and Blorb containers."
             (dir (plist-get game :directory))
             (relative (plist-get game :relative))
             (ifid (plist-get game :ifid))
+            (catalogued (plist-get game :catalogued))
             (file (plist-get game :file)))
         (push
          (cons
           (concat
            (format "%s  [%s/%s]" title dir relative)
-           (if (and ifid
-                    (not (gethash ifid (zmachine-titles))))
+           (if (and ifid (not catalogued))
                (format " IFID: %s" ifid)
              ""))
           file)
@@ -395,6 +430,7 @@ Return non-nil only if the response contains a matching record."
       (delete-directory tempdir t)
       (user-error "Cannot find %s" script))
     (with-current-buffer report
+      (fundamental-mode)
       (erase-buffer)
       (insert "Z-Machine Catalogue Update\n\n"))
     (unwind-protect
@@ -451,8 +487,6 @@ Return non-nil only if the response contains a matching record."
       (delete-directory tempdir t))))
 
 ;;; Z-Machine game catalogue
-
-(require 'tabulated-list)
 
 (defvar-local zmachine--catalogue-games nil
   "Games displayed in the current Z-machine catalogue.")
