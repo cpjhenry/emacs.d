@@ -1390,7 +1390,7 @@
   :init	(setopt markdown-hide-urls t)
   :config
   (add-to-list 'markdown-uri-types "gemini")
-  (set-face-attribute 'markdown-table-face nil
+  (set-face-attribute 'markdown-table-face nil ; fix table alignment
                       :inherit 'default))
 
 ;; Text utilities
@@ -1703,7 +1703,9 @@
 
 (use-package org-prose
   :ensure nil
-  :commands org-prose-count)
+  :commands org-prose-count
+  :bind (:map org-mode-map
+	      ("C-c o w" . org-prose-count)))
 
 (use-package org-rehearsal
   :ensure nil
