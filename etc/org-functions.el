@@ -649,16 +649,24 @@ If DEST, a buffer, is provided, insert the markup there."
     (pop-to-buffer buff)
     (goto-char (point-min))))
 
-;; https://emacs.stackexchange.com/questions/5465/how-to-migrate-markdown-files-to-emacs-org-mode-format
 (defun markdown-convert-buffer-to-org ()
-"Convert the current buffer's content from markdown to `org-mode' format
-and save it with the current buffer's file name but with .org
-extension."
-	(interactive)
-	(shell-command-on-region (point-min) (point-max)
-	(format "pandoc -f markdown_mmd -t org -o '%s'"
-	(concat (file-name-sans-extension (buffer-file-name)) ".org")))
-	(find-file (concat (file-name-sans-extension (buffer-file-name)) ".org")))
+  "Convert the current Markdown buffer to a new Org buffer using Pandoc."
+  (interactive)
+  (let ((output (generate-new-buffer "*Markdown to Org*")))
+    (if (zerop
+         (call-process-region
+          (point-min) (point-max)
+          "pandoc" nil output nil
+          "-f" "markdown_mmd-auto_identifiers"
+          "-t" "org"
+          "--wrap=none"))
+        (progn
+          (with-current-buffer output
+            (org-mode)
+            (goto-char (point-min)))
+          (switch-to-buffer output))
+      (display-buffer output)
+      (user-error "Pandoc conversion failed"))))
 
 
 ;;; Teach org-mode to follow new protocols

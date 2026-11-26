@@ -503,15 +503,16 @@
   (initial-major-mode 'autoscratch-mode)
   :config
   (setf (alist-get "#" autoscratch-triggers-alist nil nil #'string=)
-	'(autoscratch-select
+        '(autoscratch-select
           '(("org"    . (org-mode))
+            ("md"     . (markdown-mode))
             ("perl"   . (cperl-mode))
             ("ruby"   . (ruby-mode))
             ("python" . (python-mode))
             ("conf"   . (conf-unix-mode))
             ("shell"  . (shell-script-mode)))))
   (setf (alist-get "*" autoscratch-triggers-alist nil nil #'string=)
-	'(org-mode)))
+        '(org-mode)))
 
 ;; Form-feed
 
@@ -1377,7 +1378,7 @@
   (markdown-unordered-list-item-prefix "- ")
   :bind ( :map markdown-mode-map
 	  ("M-p" . nil)
-	  ("C-c p" . markdown-preview-file)
+	  ("C-x x p" . markdown-preview-file)
 	  ("C-x x o" . markdown-convert-buffer-to-org))
   :mode	(("README\\.md\\'" . gfm-mode)
 	 ("\\.md\\'" . markdown-mode)
@@ -1391,7 +1392,9 @@
   :config
   (add-to-list 'markdown-uri-types "gemini")
   (set-face-attribute 'markdown-table-face nil ; fix table alignment
-                      :inherit 'default))
+                      :inherit 'default)
+
+  (keymap-unset markdown-mode-map "C-c"))
 
 ;; Text utilities
 (load "text-functions" nil 'nomessage)
