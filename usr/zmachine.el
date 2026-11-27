@@ -17,17 +17,27 @@
 ;; and presented through Emacs completion or an interactive,
 ;; sortable game catalogue.
 ;;
-;; Both interfaces use a shared game inventory, containing titles,
-;; authors, publication dates, descriptions, IFIDs, and actual
-;; Z-machine versions. Game titles are sorted bibliographically,
-;; ignoring leading articles.
+;; Both interfaces use a shared game inventory containing titles,
+;; authors, publication dates, series information, descriptions,
+;; IFIDs, and actual Z-machine versions.
+;;
+;; Game selection uses bibliographic title sorting, ignoring
+;; leading articles.  The game catalogue groups works by directory,
+;; placing series before standalone titles and ordering series
+;; entries by their recorded sequence numbers.  Blank rows separate
+;; directories and series from standalone works.
 ;;
 ;; Missing bibliographic records can be retrieved from the
 ;; Interactive Fiction Database (IFDB) and merged into the local
 ;; catalogue using an external Python script.
 ;;
+;; Bibliographic descriptions are formatted for display, decoding
+;; common HTML entities, removing source indentation, and
+;; preserving paragraph boundaries.  The source metadata is
+;; left unchanged.
+;;
 ;; Frotz runs in an Emacs terminal buffer, which is automatically
-;; closed when the interpreter exits. Saved games use the Quetzal
+;; closed when the interpreter exits.  Saved games use the Quetzal
 ;; format and are stored in per-game directories, optionally
 ;; shared through iCloud Drive with Frotz on iPadOS.
 ;;
@@ -38,31 +48,28 @@
 ;;   - merge-ifiction.py, for merging iFiction records
 ;;
 ;; Commands:
-;;   `zmachine' Select and play a game.
-;;   `zmachine-list-games' Browse the game catalogue.
+;;   `zmachine'                  Select and play a game.
+;;   `zmachine-list-games'       Browse the game catalogue.
 ;;   `zmachine-update-catalogue' Retrieve missing metadata.
 ;;
 ;; Game catalogue:
-;;   RET Play the selected game.
-;;   i Display bibliographic information.
-;;   f Open the story directory in Dired.
-;;   g Refresh the catalogue.
-;;   q Close the catalogue.
+;;   RET  Play the selected game.
+;;   i    Display bibliographic information.
+;;   f    Open the story directory in Dired.
+;;   g    Refresh the catalogue.
+;;   q    Close the catalogue.
 ;;
 ;; Running games:
-;;   C-c C-q Terminate Frotz and close the game buffer.
+;;   C-c C-q  Terminate Frotz and close the game buffer.
 ;;
 ;; Configuration:
-;;   `zmachine-directory' Base directory for game metadata.
-;;   `zmachine-directories' Directories containing story files.
-;;   `zmachine-catalogue' Local iFiction catalogue.
-;;   `zmachine-save-directory' Directory for Quetzal saves.
+;;   `zmachine-directory'       Base directory for game metadata.
+;;   `zmachine-directories'     Directories containing story files.
+;;   `zmachine-catalogue'       Local iFiction catalogue.
+;;   `zmachine-save-directory'  Directory for Quetzal saves.
 ;;
-;; ZCODE_PATH is exported from `zmachine-directories' when
-;; the module is loaded.
-;;
-;; Catalogue metadata is parsed once per inventory scan, avoiding
-;; repeated XML processing during game selection.
+;; ZCODE_PATH is synchronized with `zmachine-directories' through
+;; the customization setter.
 
 ;;; Code:
 
@@ -288,7 +295,15 @@ Handle both raw Z-code files and Blorb containers."
                              biblio "firstpublished"))
                      :description (zmachine-xml-text
                                    (zmachine-xml-child
-                                    biblio "description")))))
+                                    biblio "description"))
+		     :series (zmachine-xml-text
+			      (zmachine-xml-child biblio "series"))
+		     :seriesnumber (zmachine-xml-text
+				    (zmachine-xml-child biblio "seriesnumber"))
+		     :genre (zmachine-xml-text
+			     (zmachine-xml-child biblio "genre"))
+		     :forgiveness (zmachine-xml-text
+				   (zmachine-xml-child biblio "forgiveness")))))
               (when ident
                 (dolist (child (xml-node-children ident))
                   (when (and (consp child)
@@ -323,7 +338,11 @@ Handle both raw Z-code files and Blorb containers."
                    :author (plist-get record :author)
                    :year (plist-get record :year)
                    :description (plist-get record :description)
-                   :format (zmachine--format file))
+                   :format (zmachine--format file)
+		   :series (plist-get record :series)
+		   :seriesnumber (plist-get record :seriesnumber)
+		   :genre (plist-get record :genre)
+		   :forgiveness (plist-get record :forgiveness))
              games)))))
     (nreverse games)))
 
@@ -535,31 +554,71 @@ Return non-nil only if the response contains a matching record."
   (tabulated-list-init-header))
 
 (defun zmachine--game-lessp (a b)
-  "Return non-nil if game A precedes game B bibliographically."
-  (let ((dir-a (downcase (plist-get a :directory)))
-        (dir-b (downcase (plist-get b :directory))))
-    (if (string= dir-a dir-b)
-        (string-lessp
-         (zmachine--sort-title (plist-get a :title))
-         (zmachine--sort-title (plist-get b :title)))
-      (string-lessp dir-a dir-b))))
+  "Sort games by directory, series, series number, then title."
+  (let* ((dir-a (downcase (plist-get a :directory)))
+         (dir-b (downcase (plist-get b :directory)))
+         (series-a (plist-get a :series))
+         (series-b (plist-get b :series))
+         (number-a (plist-get a :seriesnumber))
+         (number-b (plist-get b :seriesnumber))
+         (title-a (zmachine--sort-title (plist-get a :title)))
+         (title-b (zmachine--sort-title (plist-get b :title))))
+    (cond
+     ;; Directory first.
+     ((not (string= dir-a dir-b))
+      (string-lessp dir-a dir-b))
+
+     ;; Series precede standalone works.
+     ((and series-a (not series-b)) t)
+     ((and series-b (not series-a)) nil)
+
+     ;; Different series sort alphabetically.
+     ((and series-a series-b
+           (not (string-equal-ignore-case series-a series-b)))
+      (string-lessp (downcase series-a)
+                    (downcase series-b)))
+
+     ;; Within a series, numbered entries come first.
+     ((and series-a series-b number-a (not number-b)) t)
+     ((and series-a series-b number-b (not number-a)) nil)
+
+     ;; Within a series, sort by numeric position.
+     ((and series-a series-b number-a number-b
+           (/= (string-to-number number-a)
+               (string-to-number number-b)))
+      (< (string-to-number number-a)
+         (string-to-number number-b)))
+
+     ;; Otherwise, sort bibliographically by title.
+     (t (string-lessp title-a title-b)))))
 
 (defun zmachine-list-refresh ()
   "Refresh the Z-machine catalogue entries."
   (setq zmachine--catalogue-games
         (sort (zmachine--games) #'zmachine--game-lessp))
-  (setq tabulated-list-entries
-        (mapcar
-         (lambda (game)
-           (list
-            (plist-get game :file)
-            (vector
-             (plist-get game :directory)
-             (plist-get game :title)
-             (or (plist-get game :author) "")
-             (zmachine--year (plist-get game :year))
-             (plist-get game :format))))
-         zmachine--catalogue-games))
+  (let ((previous nil)
+	(entries nil))
+    (dolist (game zmachine--catalogue-games)
+      (when (and previous
+		 (or
+		  ;; Separate directories.
+		  (not (equal (plist-get previous :directory)
+                              (plist-get game :directory)))
+		  ;; Separate series from standalone works.
+		  (and (plist-get previous :series)
+                       (not (plist-get game :series)))))
+	(push (list nil (vector "" "" "" "" "")) entries))
+      (push
+       (list (plist-get game :file)
+             (vector
+              (plist-get game :directory)
+              (plist-get game :title)
+              (or (plist-get game :author) "")
+              (zmachine--year (plist-get game :year))
+              (plist-get game :format)))
+       entries)
+      (setq previous game))
+    (setq tabulated-list-entries (nreverse entries)))
   (setq tabulated-list-sort-key nil))
 
 (defun zmachine-list-games ()
@@ -593,14 +652,28 @@ Return non-nil only if the response contains a matching record."
           (plist-get (zmachine--game-at-point) :file))))
 
 (defun zmachine--format-description (description)
-  "Format HTML paragraph and line breaks in DESCRIPTION."
+  "Format DESCRIPTION, preserving paragraphs and removing indentation."
   (with-temp-buffer
     (insert description)
+
+    ;; Convert HTML breaks into paragraph separators.
     (goto-char (point-min))
     (while (re-search-forward
-            "<br[[:space:]]*/?>" nil t)
+            "<br[[:space:]]*/?>\\|</?p[^>]*>" nil t)
       (replace-match "\n\n" t t))
-    (string-trim (buffer-string))))
+
+    ;; Split into paragraphs before normalizing whitespace.
+    (let ((paragraphs
+           (split-string (buffer-string)
+                         "\n[ \t]*\n+" t)))
+      (mapconcat
+       (lambda (paragraph)
+         ;; Join source lines and remove XML indentation.
+         (string-trim
+          (replace-regexp-in-string
+           "[[:space:]]+" " " paragraph)))
+       paragraphs
+       "\n\n"))))
 
 (defun zmachine-describe-game ()
   "Display bibliographic details of the game at point."
@@ -611,19 +684,37 @@ Return non-nil only if the response contains a matching record."
       (let ((inhibit-read-only t))
         (erase-buffer)
         (insert
-         (format "%s\n\n" (plist-get game :title))
-         (format "Author:      %s\n"
-                 (or (plist-get game :author) "Unknown"))
-         (format "Published:   %s\n"
-                 (or (plist-get game :year) "Unknown"))
-         (format "Directory:   %s\n"
-                 (plist-get game :directory))
-         (format "Format:      %s\n"
-                 (plist-get game :format))
-         (format "IFID:        %s\n"
-                 (or (plist-get game :ifid) "Unknown"))
-         (format "Story file:  %s\n"
-                 (plist-get game :file)))
+	 (format "%s\n\n" (plist-get game :title))
+	 (format "Author:      %s\n"
+		 (or (plist-get game :author) "Unknown"))
+	 (format "Published:   %s\n"
+		 (or (plist-get game :year) "Unknown")))
+
+	;; Optional bibliographic fields.
+	(when-let* ((series (plist-get game :series)))
+	  (insert
+	   (format "Series:      %s%s\n"
+		   series
+		   (if-let* ((number (plist-get game :seriesnumber)))
+		       (format " (%s)" number)
+		     ""))))
+
+	(when-let* ((genre (plist-get game :genre)))
+	  (insert (format "Genre:       %s\n" genre)))
+
+	(when-let* ((forgiveness (plist-get game :forgiveness)))
+	  (insert (format "Forgiveness: %s\n" forgiveness)))
+
+	;; File information.
+	(insert
+	 (format "Directory:   %s\n"
+		 (plist-get game :directory))
+	 (format "Format:      %s\n"
+		 (plist-get game :format))
+	 (format "IFID:        %s\n"
+		 (or (plist-get game :ifid) "Unknown"))
+	 (format "Story file:  %s\n"
+		 (plist-get game :file)))
         (when-let* ((description
 		     (plist-get game :description)))
 	  (insert "\nDescription:\n\n"

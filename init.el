@@ -2322,7 +2322,9 @@ Report the number of fractions replaced."
   :commands (zmachine
              zmachine-list-games
              zmachine-update-catalogue)
-  :bind ("C-c g" . zmachine-list-games)
+  :bind (("C-c g" . zmachine-list-games)
+	 :map zmachine-list-mode-map
+	 ("l" . hl-line-mode))
   :custom
   (zmachine-directories '("~/Documents/Games/Infocom")))
 
