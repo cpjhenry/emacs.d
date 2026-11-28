@@ -22,10 +22,14 @@
 ;; IFIDs, and actual Z-machine versions.
 ;;
 ;; Game selection uses bibliographic title sorting, ignoring
-;; leading articles.  The game catalogue groups works by directory,
+;; leading articles. The game catalogue groups works by directory,
 ;; placing series before standalone titles and ordering series
-;; entries by their recorded sequence numbers.  Blank rows separate
+;; entries by their recorded sequence numbers. Blank rows separate
 ;; directories and series from standalone works.
+;;
+;; Series-aware sorting is enabled by default and may be disabled
+;; through `zmachine-sort-series', reverting to bibliographic title
+;; sorting within each directory.
 ;;
 ;; Missing bibliographic records can be retrieved from the
 ;; Interactive Fiction Database (IFDB) and merged into the local
@@ -33,11 +37,11 @@
 ;;
 ;; Bibliographic descriptions are formatted for display, decoding
 ;; common HTML entities, removing source indentation, and
-;; preserving paragraph boundaries.  The source metadata is
+;; preserving paragraph boundaries. The source metadata is
 ;; left unchanged.
 ;;
 ;; Frotz runs in an Emacs terminal buffer, which is automatically
-;; closed when the interpreter exits.  Saved games use the Quetzal
+;; closed when the interpreter exits. Saved games use the Quetzal
 ;; format and are stored in per-game directories, optionally
 ;; shared through iCloud Drive with Frotz on iPadOS.
 ;;
@@ -48,25 +52,25 @@
 ;;   - merge-ifiction.py, for merging iFiction records
 ;;
 ;; Commands:
-;;   `zmachine'                  Select and play a game.
-;;   `zmachine-list-games'       Browse the game catalogue.
+;;   `zmachine' Select and play a game.
+;;   `zmachine-list-games' Browse the game catalogue.
 ;;   `zmachine-update-catalogue' Retrieve missing metadata.
 ;;
 ;; Game catalogue:
-;;   RET  Play the selected game.
-;;   i    Display bibliographic information.
-;;   f    Open the story directory in Dired.
-;;   g    Refresh the catalogue.
-;;   q    Close the catalogue.
+;;   RET Play the selected game.
+;;   i Display bibliographic information.
+;;   f Open the story directory in Dired.
+;;   g Refresh the catalogue.
+;;   q Close the catalogue.
 ;;
 ;; Running games:
-;;   C-c C-q  Terminate Frotz and close the game buffer.
+;;   C-c C-q Terminate Frotz and close the game buffer.
 ;;
 ;; Configuration:
-;;   `zmachine-directory'       Base directory for game metadata.
-;;   `zmachine-directories'     Directories containing story files.
-;;   `zmachine-catalogue'       Local iFiction catalogue.
-;;   `zmachine-save-directory'  Directory for Quetzal saves.
+;;   `zmachine-directory' Base directory for game metadata.
+;;   `zmachine-directories' Directories containing story files.
+;;   `zmachine-catalogue' Local iFiction catalogue.
+;;   `zmachine-save-directory' Directory for Quetzal saves.
 ;;
 ;; ZCODE_PATH is synchronized with `zmachine-directories' through
 ;; the customization setter.
@@ -105,6 +109,12 @@
 (defvar zmachine-catalogue
   (expand-file-name "babel.ifiction" zmachine-directory)
   "Local iFiction bibliographic catalogue.")
+
+(defcustom zmachine-sort-series t
+  "Non-nil means sort catalogue games by series within each directory.
+When nil, sort games bibliographically by title within each directory."
+  :type 'boolean
+  :group 'zmachine)
 
 (defvar zmachine-save-directory
   (expand-file-name
@@ -568,6 +578,10 @@ Return non-nil only if the response contains a matching record."
      ((not (string= dir-a dir-b))
       (string-lessp dir-a dir-b))
 
+     ;; When series sorting is disabled, sort by title.
+     ((not zmachine-sort-series)
+      (string-lessp title-a title-b))
+
      ;; Series precede standalone works.
      ((and series-a (not series-b)) t)
      ((and series-b (not series-a)) nil)
@@ -601,11 +615,14 @@ Return non-nil only if the response contains a matching record."
     (dolist (game zmachine--catalogue-games)
       (when (and previous
 		 (or
-		  ;; Separate directories.
+		  ;; Always separate directories.
 		  (not (equal (plist-get previous :directory)
                               (plist-get game :directory)))
-		  ;; Separate series from standalone works.
-		  (and (plist-get previous :series)
+
+		  ;; Separate series from standalone works only
+		  ;; when series sorting is enabled.
+		  (and zmachine-sort-series
+                       (plist-get previous :series)
                        (not (plist-get game :series)))))
 	(push (list nil (vector "" "" "" "" "")) entries))
       (push
