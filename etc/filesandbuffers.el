@@ -331,6 +331,33 @@ mode when toggled off."
   (deactivate-mark)
   (message "Region evaluated."))
 
+(defun cpj/insert-gpl-notice ()
+  "Insert a GPLv3-or-later notice using the current buffer's comment syntax."
+  (interactive)
+  (let ((prefix
+         (cond
+          ((derived-mode-p 'emacs-lisp-mode) ";;")
+          ((derived-mode-p 'python-mode 'python-ts-mode) "#")
+          (t (user-error "Unsupported major mode")))))
+    (dolist (line
+             '("SPDX-License-Identifier: GPL-3.0-or-later"
+               ""
+               "This program is free software: you can redistribute it and/or modify"
+               "it under the terms of the GNU General Public License as published by"
+               "the Free Software Foundation, either version 3 of the License, or"
+               "(at your option) any later version."
+               ""
+               "This program is distributed in the hope that it will be useful,"
+               "but WITHOUT ANY WARRANTY; without even the implied warranty of"
+               "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the"
+               "GNU General Public License for more details."
+               ""
+               "You should have received a copy of the GNU General Public License"
+               "along with this program.  If not, see <https://www.gnu.org/licenses/>."))
+      (insert prefix
+              (if (string= line "") "" (concat " " line))
+              "\n"))))
+
 
 (defun turn-off-cursor ()
   "Hides cursor locally."

@@ -1208,7 +1208,7 @@
 
 
 ;;; Text, Prog, and Markdown modes
-(message "→ Configuring modes.")
+(message "→ Configuring editing modes.")
 (require 'table)
 (when (< emacs-major-version 28)
   (defalias 'show-paren-local-mode 'show-paren-mode))
@@ -1392,9 +1392,12 @@
   :init	(setopt markdown-hide-urls t)
   :config
   (add-to-list 'markdown-uri-types "gemini")
-  (set-face-attribute 'markdown-table-face nil ; fix table alignment
-                      :inherit 'default)
-
+  (set-face-attribute 'markdown-code-face nil
+                      :inherit nil
+                      :height 1.0)
+  (set-face-attribute 'markdown-table-face nil
+                      :inherit 'default
+                      :height 1.0)
   (keymap-unset markdown-mode-map "C-c"))
 
 ;; Text utilities
@@ -2327,7 +2330,10 @@ Report the number of fractions replaced."
 	 :map zmachine-list-mode-map
 	 ("l" . hl-line-mode))
   :custom
-  (zmachine-directories '("~/Documents/Games/Infocom")))
+  (zmachine-directories
+   '("~/Documents/Games/Infocom"))
+  (zmachine-save-directory
+   (expand-file-name "~/Library/Mobile Documents/iCloud~com~flippencorp~frotz/Documents/Saves/")))
 
 (when *gnu*
 	(setq browse-url-secondary-browser-function 'browse-url-generic
@@ -2602,6 +2608,12 @@ Report the number of fractions replaced."
 (which-key-alias "C-x 8 0" "ZWS")
 (which-key-alias "C-x 8 a" "arrows")
 (which-key-alias "C-x 8 e" "emojis")
+
+;; εₚ to reduce εₘ
+(keymap-global-set "C-x 8 p p" (lambda () (interactive) (insert "εₚ")))
+(keymap-global-set "C-x 8 p m" (lambda () (interactive) (insert "εₘ")))
+(which-key-alias "C-x 8 p p" "εₚ")
+(which-key-alias "C-x 8 p m" "εₘ")
 
 
 ;;; Aliases

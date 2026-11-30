@@ -7,6 +7,21 @@
 ;; Keywords: games, applications
 ;; URL:
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+;;
+;; This file is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published
+;; by the Free Software Foundation, either version 3 of the License,
+;; or (at your option) any later version.
+;;
+;; This file is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+;;
+;; You should have received a copy of the GNU General Public License
+;; along with this file.  If not, see <https://www.gnu.org/licenses/>.
+
 ;;; Commentary:
 
 ;; Z-machine interactive fiction library for Emacs, using Frotz.
@@ -116,10 +131,11 @@ When nil, sort games bibliographically by title within each directory."
   :type 'boolean
   :group 'zmachine)
 
-(defvar zmachine-save-directory
-  (expand-file-name
-   "~/Library/Mobile Documents/iCloud~com~flippencorp~frotz/Documents/Saves/")
-  "Directory for Quetzal saves shared with Frotz on iPadOS.")
+(defcustom zmachine-save-directory
+  (expand-file-name "Saves/" zmachine-directory)
+  "Base directory for per-game Quetzal save files."
+  :type 'directory
+  :group 'zmachine)
 
 (defun zmachine--save-directory (file)
   "Return the iCloud save directory for story FILE.
@@ -403,29 +419,31 @@ Handle both raw Z-code files and Blorb containers."
   (when-let* ((process (get-buffer-process (current-buffer))))
     (delete-process process)))
 
+
 (defun zmachine (file)
   "Play a Z-machine story FILE using Frotz in Emacs."
   (interactive (list (zmachine-read-story)))
   (require 'term)
   (let* ((file (expand-file-name file))
          (default-directory (zmachine--save-directory file))
-         (buffer
-          (make-term "Z-Machine" "frotz" nil file))
-         (process (get-buffer-process buffer)))
-    (with-current-buffer buffer
-      (term-char-mode)
-      (local-set-key (kbd "C-c C-q") #'zmachine-quit))
-    (set-process-sentinel
-     process
-     (lambda (proc _event)
-       (when (memq (process-status proc) '(exit signal))
-         (when-let* ((buf (process-buffer proc)))
-           (when (buffer-live-p buf)
-             (dolist (window (get-buffer-window-list buf nil t))
-               (quit-window t window))
+         (buffer (get-buffer-create "*Z-Machine*")))
+    ;; Display the buffer before initializing the terminal.
+    (switch-to-buffer buffer)
+    (make-term "Z-Machine" "frotz" nil file)
+    (let ((process (get-buffer-process buffer)))
+      (with-current-buffer buffer
+        (term-char-mode)
+        (local-set-key (kbd "C-c C-q") #'zmachine-quit))
+      (set-process-sentinel
+       process
+       (lambda (proc _event)
+         (when (memq (process-status proc) '(exit signal))
+           (when-let* ((buf (process-buffer proc)))
              (when (buffer-live-p buf)
-               (kill-buffer buf)))))))
-    (switch-to-buffer buffer)))
+               (dolist (window (get-buffer-window-list buf nil t))
+                 (quit-window t window))
+               (when (buffer-live-p buf)
+                 (kill-buffer buf))))))))))
 
 ;;; Z-Machine catalogue maintenance
 
@@ -515,9 +533,11 @@ Return non-nil only if the response contains a matching record."
             (with-current-buffer report
               (insert "\nMerging catalogue...\n"))
             (let ((status
-                   (apply #'process-file
-                          "python3" nil report nil
-                          script (reverse downloads))))
+		   (apply #'process-file
+			  "python3" nil report nil
+			  script "--catalogue"
+			  (expand-file-name zmachine-catalogue)
+			  (reverse downloads))))
               (unless (and (integerp status) (zerop status))
                 (error "Catalogue merge failed; see %s"
                        (buffer-name report)))))
@@ -747,4 +767,5 @@ Return non-nil only if the response contains a matching record."
 ;;; zmachine.el ends here
 
 ; LocalWords:  zmachine py xdigit ZMachine nMerging nStory nRecords
-; LocalWords:  nUnresolved firstpublished br nDescription
+; LocalWords:  nUnresolved firstpublished br nDescription apos lt
+; LocalWords:  seriesnumber

@@ -22,14 +22,10 @@ ZMachine_DIR := $(DEPLOY_ROOT)/zmachine
 # Z-Machine — Frotz integration and iFiction catalogue
 zmachine:
 	@mkdir -p "$(ZMachine_DIR)"
-	@cp "$(USR_DIR)/zmachine.el" \
-	    "$(ZMachine_DIR)/zmachine.el"
-	@cp "$(USR_DIR)/zmachine-README.md" \
-	    "$(ZMachine_DIR)/README.md"
-	@cp "$(GAMES_DIR)/merge-ifiction.py" \
-	    "$(ZMachine_DIR)/merge-ifiction.py"
-	@cp "$(GAMES_DIR)/babel.ifiction" \
-	    "$(ZMachine_DIR)/babel.ifiction"
+	@cp -u "$(USR_DIR)/zmachine.el" "$(ZMachine_DIR)/zmachine.el"
+	@cp -u "$(USR_DIR)/zmachine-README.md" "$(ZMachine_DIR)/README.md"
+	@cp -u "$(GAMES_DIR)/merge-ifiction.py" "$(ZMachine_DIR)/merge-ifiction.py"
+	@cp -u "$(GAMES_DIR)/babel.ifiction" "$(ZMachine_DIR)/babel.ifiction"
 	@echo "Z-Machine deployment prepared in $(ZMachine_DIR)"
 
 # Future targets:

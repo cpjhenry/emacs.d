@@ -3,7 +3,7 @@
 ;;; Commentary:
 
 ;; This package provides routines for normalizing pasted or imported
-;; text while attempting to preserve intentional structure.
+;; text while preserving intentional structure.
 ;;
 ;; The primary entry point is `normalize-text-dwim', which operates on
 ;; the active region if one exists, otherwise on the entire buffer.
@@ -13,15 +13,23 @@
 ;; - Removes leading whitespace at the beginning of lines.
 ;; - Removes trailing whitespace at the ends of lines.
 ;; - Collapses runs of multiple literal spaces into a single space.
-;; - Preserves tabs.
+;; - Preserves internal tabs.
+;; - Normalizes asterisk list markers in non-Org text buffers.
 ;; - Collapses excessive blank lines while preserving paragraph breaks.
 ;;
-;; In Org buffers, additional safeguards prevent destructive cleanup
-;; inside structures where spacing is semantically meaningful:
+;; Protected structures are excluded from all normalization:
 ;;
 ;; - Org tables
-;; - Source blocks
-;; - Fixed-width regions
+;; - Org source blocks
+;; - Org example blocks
+;; - Org fixed-width regions
+;; - Org inline code and verbatim text
+;; - Markdown fenced code blocks
+;; - Markdown inline code
+;;
+;; Markdown-style code protection does not depend on `markdown-mode'
+;; and is also available in ordinary text and Fundamental mode buffers.
+;; Unclosed code fences are protected through the end of the buffer.
 ;;
 ;; The package is intended primarily for cleaning text pasted from web
 ;; browsers, PDFs, email, generated content, or other external sources
@@ -33,32 +41,163 @@
 ;; reduce noise, preserve meaning, and avoid damaging intentional
 ;; formatting.
 ;;
+;; Normalize the prose; preserve the code.
+;;
 ;; This package reflects a "do what I mean" editing style, favouring
 ;; safe cleanup operations over aggressive reformatting.
 
 ;;; Code:
 
-(declare-function org-at-table-p "org-table")
-(declare-function org-in-src-block-p "org")
-(declare-function org-element-at-point "org-element")
-(declare-function org-element-type "org-element")
+(require 'cl-lib)
 
-(defun normalize-text--org-fixed-width-p ()
-  "Return non-nil when point is in an Org fixed-width element."
-  (and (derived-mode-p 'org-mode)
-       (eq (org-element-type (org-element-at-point)) 'fixed-width)))
+(declare-function org-element-parse-buffer "org-element")
+(declare-function org-element-map "org-element")
+(declare-function org-element-property "org-element")
+
+(defun normalize-text--org-regions ()
+  "Return ranges of protected Org elements."
+  (when (derived-mode-p 'org-mode)
+    (org-element-map
+        (org-element-parse-buffer)
+        '(table src-block example-block fixed-width code verbatim)
+      (lambda (element)
+        (let ((beg (org-element-property :begin element))
+              (end (org-element-property :end element)))
+          (when (and beg end)
+            (cons beg end)))))))
+
+(defun normalize-text--fenced-regions ()
+  "Return ranges of Markdown-style fenced code blocks.
+
+Recognizes backtick and tilde fences of three or more characters.
+A closing fence must use the same character and be at least as
+long as the opening fence.  An unclosed fence extends to the end
+of the buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (let (regions)
+      (while (re-search-forward
+              "^[ \t]*\\(`\\{3,\\}\\|~\\{3,\\}\\).*"
+              nil t)
+        (let* ((beg (line-beginning-position))
+               (fence (match-string-no-properties 1))
+               (char (substring fence 0 1))
+               (len (length fence))
+               (closing
+                (format "^[ \t]*%s\\{%d,\\}[ \t]*$"
+                        (regexp-quote char) len)))
+          (forward-line 1)
+          (if (re-search-forward closing nil t)
+              (forward-line 1)
+            (goto-char (point-max)))
+          (push (cons beg (point)) regions)))
+      (nreverse regions))))
+
+(defun normalize-text--inline-regions (beg end)
+  "Return ranges of backtick-delimited inline code between BEG and END.
+
+Opening and closing backtick runs must have the same length."
+  (save-excursion
+    (goto-char beg)
+    (let (regions)
+      (while (re-search-forward "`+" end t)
+        (let ((start (match-beginning 0))
+              (resume (point))
+              (len (length (match-string-no-properties 0)))
+              found)
+          (while (and (not found)
+                      (re-search-forward "`+" end t))
+            (when (= len (length (match-string-no-properties 0)))
+              (setq found t)
+              (push (cons start (point)) regions)))
+          (unless found
+            (goto-char resume))))
+      (nreverse regions))))
+
+(defun normalize-text--merge-regions (regions)
+  "Sort and merge overlapping or adjacent REGIONS."
+  (let (merged)
+    (dolist (region
+             (sort (copy-sequence regions)
+                   (lambda (a b) (< (car a) (car b)))))
+      (if (and merged
+               (<= (car region) (cdar merged)))
+          (setcdr (car merged)
+                  (max (cdar merged) (cdr region)))
+        (push (cons (car region) (cdr region)) merged)))
+    (nreverse merged)))
+
+(defun normalize-text--protected-regions ()
+  "Return merged ranges of protected content in the buffer."
+  (save-match-data
+    (save-restriction
+      (widen)
+      (let* ((blocks
+              (normalize-text--merge-regions
+               (append (normalize-text--org-regions)
+                       (normalize-text--fenced-regions))))
+             (pos (point-min))
+             inline)
+        ;; Detect inline code only outside protected blocks.
+        (unless (derived-mode-p 'org-mode)
+          (dolist (block blocks)
+            (when (< pos (car block))
+              (setq inline
+                    (nconc inline
+                           (normalize-text--inline-regions
+                            pos (car block)))))
+            (setq pos (cdr block)))
+          (when (< pos (point-max))
+            (setq inline
+                  (nconc inline
+                         (normalize-text--inline-regions
+                          pos (point-max))))))
+        (normalize-text--merge-regions
+         (append blocks inline))))))
+
+(defun normalize-text--protected-p (beg end regions)
+  "Return non-nil if BEG through END overlaps protected REGIONS."
+  (cl-some
+   (lambda (region)
+     (and (< beg (cdr region))
+          (> end (car region))))
+   regions))
+
+(defun normalize-text--replace (regexp replacement regions)
+  "Replace REGEXP with REPLACEMENT outside protected REGIONS."
+  (goto-char (point-min))
+  (while (re-search-forward regexp nil t)
+    (unless (normalize-text--protected-p
+             (match-beginning 0)
+             (match-end 0)
+             regions)
+      (replace-match replacement t t))))
+
+(defun normalize-text--prose (regions)
+  "Normalize prose outside protected REGIONS."
+  ;; Remove leading and trailing whitespace.
+  (normalize-text--replace "^[ \t]+" "" regions)
+  (normalize-text--replace "[ \t]+$" "" regions)
+
+  ;; Normalize Markdown-style bullets in non-Org text buffers.
+  (when (and (derived-mode-p 'text-mode)
+             (not (derived-mode-p 'org-mode)))
+    (normalize-text--replace "^\\* " "- " regions))
+
+  ;; Collapse runs of literal spaces, preserving internal tabs.
+  (normalize-text--replace "  +" " " regions)
+
+  ;; Collapse excessive blank lines, preserving paragraph breaks.
+  (normalize-text--replace "\n\\{3,\\}" "\n\n" regions))
 
 (defun normalize-text-dwim (beg end)
   "Normalize text in region, or whole buffer if no region.
 
-Removes leading whitespace, trailing whitespace, collapses runs of
-2+ literal spaces to one space, and collapses multiple blank lines
-to a single blank line.
+Remove leading and trailing whitespace, collapse runs of literal
+spaces, and reduce excessive blank lines.
 
-Tabs are left untouched. In non-Org text buffers, leading `* '
-list markers are converted to `- '. In Org buffers, internal
-space-collapsing is skipped in tables, src blocks, and fixed-width
-regions."
+Preserve internal tabs and intentional formatting in protected
+Org structures, fenced code blocks, and inline code."
   (interactive
    (if (use-region-p)
        (list (region-beginning) (region-end))
@@ -68,46 +207,24 @@ regions."
     (user-error "Not a text or Fundamental mode buffer"))
   (save-excursion
     (save-restriction
-      (narrow-to-region beg end)
-
-      ;; Remove leading and trailing whitespace line by line.
-      (goto-char (point-min))
-      (while (re-search-forward "^[ \t]+" nil t)
-	(replace-match ""))
-
-      (goto-char (point-min))
-      (while (re-search-forward "[ \t]+$" nil t)
-	(replace-match ""))
-
-      ;; Normalize Markdown-style bullets in non-Org text buffers.
-      (when (and (derived-mode-p 'text-mode)
-		 (not (derived-mode-p 'org-mode)))
-	(goto-char (point-min))
-	(while (re-search-forward "^\\* " nil t)
-	  (replace-match "- " t t)))
-
-      ;; Collapse runs of 2+ literal spaces to one space.
-      ;; Tabs are untouched.  Org tables/src/fixed-width regions are skipped.
-      (goto-char (point-min))
-      (while (re-search-forward "  +" nil t)
-	(unless
-	    (and (derived-mode-p 'org-mode)
-		 ;; Preserve our regexp match while Org's context predicates do
-		 ;; their own searching; widen so they can inspect surrounding text.
-		 (save-match-data
-		   (save-restriction
-		     (widen)
-		     (or (org-at-table-p)
-			 (org-in-src-block-p)
-			 (normalize-text--org-fixed-width-p)))))
-	  (replace-match " " t t)))
-
-      ;; Collapse 3+ newlines to 2 newlines.
-      ;; This preserves paragraph breaks, but removes blank-line bloat.
-      (goto-char (point-min))
-      (while (re-search-forward "\n\\{3,\\}" nil t)
-	(replace-match "\n\n")))))
+      (let ((regions
+             (mapcar
+              (lambda (region)
+                (cons (copy-marker (car region) t)
+                      (copy-marker (cdr region))))
+              (normalize-text--protected-regions))))
+        (unwind-protect
+            (progn
+              (narrow-to-region beg end)
+              (atomic-change-group
+                (normalize-text--prose regions)))
+          ;; Release temporary markers.
+          (dolist (region regions)
+            (set-marker (car region) nil)
+            (set-marker (cdr region) nil)))))))
 
 (provide 'normalize-text)
 
 ;;; normalize-text.el ends here
+
+; LocalWords:  src
