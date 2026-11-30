@@ -1488,9 +1488,9 @@
   (org-ascii-headline-spacing '(0 . 1))
 
   ;; LaTeX export.
-  (org-latex-compiler "xelatex")
+  (org-latex-compiler "lualatex")
   (org-latex-pdf-process
-   (list (concat "latexmk -" org-latex-compiler " -recorder -synctex=1 -bibtex-cond %b")))
+   '("latexmk -%latex -recorder -synctex=1 -bibtex-cond %b"))
 
   ;; Markdown export.
   (org-md-headline-style 'atx)
