@@ -1400,6 +1400,11 @@
                       :height 1.0)
   (keymap-unset markdown-mode-map "C-c"))
 
+;; Gemtext
+(use-package kaun ; etc/
+  :ensure nil
+  :commands (kaun-publish kaun-new-entry))
+
 ;; Text utilities
 (load "text-functions" nil 'nomessage)
 (require 'number-lines)
