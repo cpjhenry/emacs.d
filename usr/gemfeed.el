@@ -75,7 +75,7 @@
           (with-temp-file temp
             (let ((print-length nil)
                   (print-level nil))
-              (pp (list :subscriptions gemfeed-subscriptions
+              (prin1 (list :subscriptions gemfeed-subscriptions
                         :seen gemfeed-seen
                         :results gemfeed-results
                         :last-scan gemfeed-last-scan
@@ -479,10 +479,24 @@ The function must return a string or signal an error."
 
 ;;; Scanning
 
+(defun gemfeed--report-scan (url entries new elapsed)
+  "Report scan results for URL, including ELAPSED seconds."
+  (let ((name (or (cdr (assoc url gemfeed-aliases))
+                  (plist-get (car entries) :feed)
+                  url)))
+    (if entries
+        (message "Gemfeed: %s — %d entries, %d new (%.2fs)"
+                 name (length entries) (length new) elapsed)
+      (message "Gemfeed: %s — no recognizable dated entries (%.2fs)"
+               name elapsed))))
+
 (defun gemfeed-scan (&optional include-old reset)
   "Scan subscriptions and display newly discovered articles.
+
 With prefix argument INCLUDE-OLD, include historical articles
-from subscriptions that have not previously been scanned."
+from subscriptions that have not previously been scanned.
+
+When RESET is non-nil, include all currently available articles."
   (interactive "P")
   (gemfeed--load)
   (unless gemfeed-subscriptions
@@ -493,15 +507,19 @@ from subscriptions that have not previously been scanned."
 	(snapshot
 	 (list :seen (copy-tree gemfeed-seen)
                :results (copy-tree gemfeed-results)
-               :last-scan gemfeed-last-scan)))
+               :last-scan gemfeed-last-scan))
+	(scan-started (float-time)))
     (dolist (url gemfeed-subscriptions)
       (message "Scanning %s..." url)
       (condition-case err
-          (let ((entries (gemfeed--retrieve url)))
-            (setq results
-                  (nconc results
-                         (gemfeed--discover url entries include-old reset)))
-            (cl-incf successes))
+          (let* ((started (float-time))
+		 (entries (gemfeed--retrieve url))
+		 (new (gemfeed--discover
+		       url entries include-old reset))
+		 (elapsed (- (float-time) started)))
+	    (gemfeed--report-scan url entries new elapsed)
+	    (setq results (nconc results new))
+	    (cl-incf successes))
         (error
          (push (cons url (error-message-string err))
                failures))))
@@ -512,15 +530,14 @@ from subscriptions that have not previously been scanned."
             (format-time-string "%Y-%m-%d %H:%M"))
       (gemfeed--save))
     (gemfeed)
-    (message "Gemfeed: %d new, %d failed%s"
-             (length results)
-             (length failures)
-             (if failures
-                 " (see *Messages*)"
-               ""))
     (dolist (failure failures)
       (message "Gemfeed: %s: %s"
-               (car failure) (cdr failure)))))
+               (car failure)
+               (cdr failure)))
+    (message "Gemfeed: %d new, %d failed (%.2fs total)"
+             (length results)
+             (length failures)
+             (- (float-time) scan-started))))
 
 (defun gemfeed-reset ()
   "Scan all subscriptions and include all available articles.

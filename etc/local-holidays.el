@@ -151,9 +151,10 @@ and related calendar references."
                  (+ 6 (calendar-absolute-from-gregorian (list 11 1 year)))))))
       "US Midterm Election")
 
-     ;; Black Friday follows US Thanksgiving (4th Thursday/Friday of November)
+     ;; US Thanksgiving and associated observances
      (holiday-float 11 4 4 "US Thanksgiving")
-     (holiday-float 11 5 4 "Black Friday"))
+     (holiday-float 11 5 4 "Black Friday" 2)
+     (holiday-float 11 1 4 "Cyber Monday" 5))
 
    holiday-other-holidays
    '((holiday-fixed 12 26  "Kwanzaa")
@@ -209,7 +210,27 @@ and related calendar references."
    '("New Moon" "First Quarter" "Full Moon" "Last Quarter")
 
    holiday-solar-holidays
-   '((holiday-galactic-tick-day))
+   '((solar-equinoxes-only)
+     (holiday-sexp calendar-daylight-savings-starts
+		   (format "Daylight Saving Time begins %s"
+			   (solar-time-string
+			    (/ calendar-daylight-savings-starts-time (float 60))
+			    calendar-standard-time-zone-name)))
+     (holiday-sexp calendar-daylight-savings-ends
+		   (format "Daylight Saving Time ends %s"
+			   (solar-time-string
+			    (/ calendar-daylight-savings-ends-time (float 60))
+			    calendar-daylight-time-zone-name)))
+
+     ;; Traditional Midsummer observance
+     (holiday-fixed 6 23 "Midsummer's Eve")
+     (holiday-fixed 6 24 "Midsummer")
+
+     ;; Winter Solstice
+     (holiday-fixed 12 (floor (nth 1 (solar-equinoxes/solstices 3 displayed-year))) "Midwinter")
+
+     (holiday-mercury-retrograde)
+     (holiday-galactic-tick-day))
 
    zoneinfo-style-world-list
    '(("Pacific/Honolulu" "Hawai'i")
@@ -233,30 +254,6 @@ and related calendar references."
      ("Asia/Tokyo" "Tokyo")
      ("Australia/Sydney" "Sydney")
      ("NZ" "Wellington"))))
-
-(defvar holiday-seasonal-observances
-   '((solar-equinoxes-only)
-
-     ;; first Saturday of June following the Summer Solstice
-     (holiday-float 6 6 1 "Midsummer" (floor (nth 1 (solar-equinoxes/solstices 1 displayed-year))))
-
-     ;; Winter Solstice
-     (holiday-fixed 12 (floor (nth 1 (solar-equinoxes/solstices 3 displayed-year))) "Midwinter")
-
-     ;; Daylight Saving Time
-     (holiday-sexp calendar-daylight-savings-starts
-                   (format "Daylight Saving Time begins %s"
-                           (solar-time-string
-                            (/ calendar-daylight-savings-starts-time (float 60))
-                            calendar-standard-time-zone-name)))
-     (holiday-sexp calendar-daylight-savings-ends
-                   (format "Daylight Saving Time ends %s"
-                           (solar-time-string
-                            (/ calendar-daylight-savings-ends-time (float 60))
-                            calendar-daylight-time-zone-name)))
-
-     (holiday-mercury-retrograde))
-   "Seasonal and astronomical observances.")
 
 (defvar holiday-saints-days
   '((holiday-fixed 1 28  "St. Thomas Aquinas (Academics)")
@@ -285,6 +282,7 @@ and related calendar references."
     (holiday-fixed 12 6  "St. Nicholas")
     (holiday-fixed 12 13 "St. Lucy (Light)")
     (holiday-fixed 12 26 "St. Stephen")
+    (holiday-fixed 12 27 "St. John")
     (holiday-fixed 12 31 "St. Sylvester"))
   "Saints' days and patronal commemorations.")
 
@@ -303,7 +301,6 @@ and related calendar references."
                 holiday-oriental-holidays
 		holiday-hindu-holidays
 		holiday-solar-holidays
-                holiday-seasonal-observances
 		holiday-zodiacal-markers
 		holiday-saints-days))
 
@@ -336,9 +333,6 @@ and related calendar references."
 
           (and holiday-hindu-holidays
                (cons "Hindu" holiday-hindu-holidays))
-
-          (and holiday-seasonal-observances
-               (cons "Seasonal" holiday-seasonal-observances))
 
 	  (and holiday-zodiacal-markers
                (cons "Zodiacal" holiday-zodiacal-markers))

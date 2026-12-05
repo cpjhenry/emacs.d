@@ -188,11 +188,10 @@ International Date Line to leave astronomers slightly unhinged."
 
 International Archives Day is June 9.  International Archives
 Week begins on the Monday of the ISO-style week containing June 9."
-  (let* ((iad (list 6 9 year))
-         (dow (calendar-day-of-week iad)))
-    (calendar-gregorian-from-absolute
-     (- (calendar-absolute-from-gregorian iad)
-        (mod (1- dow) 7)))))
+  (calendar-gregorian-from-absolute
+   (calendar-dayname-on-or-before
+    1 (calendar-absolute-from-gregorian
+       (list 6 9 year)))))
 
 (defun archives-awareness-week-date (year)
   "Return the beginning of Archives Awareness Week in YEAR.
@@ -200,19 +199,16 @@ Week begins on the Monday of the ISO-style week containing June 9."
 Archives Awareness Week normally begins on the first Monday in April.
 If that Monday is Easter Monday, the observance begins on the following
 Tuesday instead."
-  (let* ((first-monday
-          (calendar-gregorian-from-absolute
-           (calendar-dayname-on-or-before
-            1
-            (+ 6 (calendar-absolute-from-gregorian
-                  (list 4 1 year))))))
-         (easter-monday
-          (calendar-gregorian-from-absolute
-           (1+ (holiday-easter-etc-abs year)))))
-    (if (equal first-monday easter-monday)
-        (calendar-gregorian-from-absolute
-         (1+ (calendar-absolute-from-gregorian first-monday)))
-      first-monday)))
+  (let ((first-monday
+         (calendar-dayname-on-or-before
+          1 (+ 6 (calendar-absolute-from-gregorian
+                  (list 4 1 year)))))
+        (easter-monday
+         (1+ (holiday-easter-etc-abs year))))
+    (calendar-gregorian-from-absolute
+     (if (= first-monday easter-monday)
+         (1+ first-monday)
+       first-monday))))
 
 ;; holiday forms
 (defun holiday-archives-week ()
@@ -294,7 +290,12 @@ Tuesday instead."
   (append
    '((holiday-fixed  1 25 "Robert Burns Day")
      (holiday-fixed 11 30 "St. Andrew's Day")
-     (holiday-fixed 12 31 "Hogmanay"))
+     (holiday-fixed 12 31 "Hogmanay")
+     (holiday-sexp
+      '(let ((day (calendar-day-of-week
+		   (list 1 2 year))))
+	 (list 1 (if (memq day '(0 6)) 4 2) year))
+      "2 January (Scotland)"))
    scottish-quarter-days)
   "Scottish cultural and traditional observances, including quarter days.")
 
