@@ -49,7 +49,7 @@ Keys are matched literally (exact string match) and may include braces."
   :group 'org-macro-display)
 
 (defcustom org-macro-display-horizontal-rule t
-  "When non-nil, display lines of four or more dashes as horizontal rules."
+  "When non-nil, display lines of five or more dashes as horizontal rules."
   :type 'boolean
   :group 'org-macro-display)
 
@@ -79,7 +79,7 @@ Keys are matched literally (exact string match) and may include braces."
 (defun org-macro-display--horizontal-rule-keywords ()
   "Return font-lock keyword for displaying dash lines as horizontal rules."
   (when org-macro-display-horizontal-rule
-    `(("^-\\{4,\\}$"
+    `(("^-\\{5,\\}$"
        (0 (prog1 nil
             (put-text-property (match-beginning 0) (match-end 0)
                                'org-macro-display "horizontal rule")

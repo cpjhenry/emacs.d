@@ -1095,13 +1095,24 @@
 
 (use-package elpher
   :bind   (:map elpher-mode-map
-	  ("[" . elpher-back))
+		("[" . elpher-back)
+		("y" . elpher-copy-current-url))
   :hook	  (elpher-mode . (lambda ()
 	  (setq-local left-margin-width 10)
 	  (set-window-buffer nil (current-buffer))))
   :init	  (easy-menu-add-item global-map '(menu-bar tools)
 	    ["Gopher" elpher :help "Browse Gopherspace"] 'browse-web)
   :config (advice-add 'eww-browse-url :around 'elpher:eww-browse-url))
+
+(use-package gemfeed
+  :ensure nil
+  :commands (gemfeed gemfeed-scan
+             gemfeed-subscribe-current
+             gemfeed-subscribe-link)
+  :bind (:map elpher-mode-map
+              ("+" . gemfeed-subscribe-link)
+              ("=" . gemfeed-subscribe-current)
+              ("G" . gemfeed)))
 
 (use-package eww
   :ensure nil
@@ -1479,6 +1490,7 @@
   (org-export-with-date t)
   (org-export-with-section-numbers nil)
   (org-export-with-smart-quotes t)
+  (org-export-with-special-strings nil)
   (org-export-with-sub-superscripts t)
   (org-export-with-tables t)
   (org-export-with-toc nil)
@@ -1697,15 +1709,15 @@
   :hook (org-mode . org-macro-display-mode))
 
 (use-package org-paragraph-preview
-  ;; Org export buffer with paragraphs shortened to LIMIT characters.
   :ensure nil
   :after org
   :custom
-  (org-paragraph-preview-latex-header
-   (expand-file-name "latexhdr.org" org-directory))
-  (org-paragraph-preview-latex-directives
-   '("\\ritual"
-     "\\nopgnos"))
+  ;; (org-paragraph-preview-latex-includes
+  ;;  (expand-file-name "latexhdr.org" org-directory))
+  (org-paragraph-preview-latex-headers
+   '("\\usepackage[paperwidth=4in,paperheight=6in,margin=0in]{geometry}"
+     "\\setmainfont{Courier Prime}"
+     "\\usepackage[fontsize=12,parindent=0pt]{fontsize}"))
   :bind (:map org-mode-map
               ("C-c o p" . org-paragraph-preview)))
 
@@ -2262,10 +2274,11 @@ Report the number of fractions replaced."
   :hook
   (elfeed-search-update . cpj/elfeed-search-goto-top)
   (elfeed-search-update . replace-garbage-chars)
-  (elfeed-show-update . cpj/elfeed-show-tidy-buffer)
-  (elfeed-show-update . replace-garbage-chars)
-  (elfeed-show-update . my/text-scale-increase)
+  (elfeed-show-update . cpj/elfeed-chunk-slashdot)
   (elfeed-show-update . my/truncate-lines)
+  (elfeed-show-update . my/text-scale-increase)
+  (elfeed-show-update . replace-garbage-chars)
+  (elfeed-show-update . cpj/elfeed-show-tidy-buffer)
   :init
   (make-directory
    (expand-file-name "var/elfeed/" user-emacs-directory) t)
@@ -2606,8 +2619,10 @@ Report the number of fractions replaced."
   (keymap-set iso-transl-ctl-x-8-map "0" "\u200B") ; ZWS
   (keymap-set iso-transl-ctl-x-8-map "a |" "↕")
   (keymap-set iso-transl-ctl-x-8-map "y" "✓")
-  (keymap-set iso-transl-ctl-x-8-map ". '" "\u2234") ; therefore
-  (keymap-set iso-transl-ctl-x-8-map ". ," "\u2235")); since
+  (keymap-set iso-transl-ctl-x-8-map ". '" "\u2234")  ; therefore
+  (keymap-set iso-transl-ctl-x-8-map ". ," "\u2235")  ; since
+  (keymap-set iso-transl-ctl-x-8-map ". ;" "\u2026")  ; ellipsis
+  (keymap-set iso-transl-ctl-x-8-map "' \"" "\u3003")); ditto
 
 (which-key-alias "C-x 8"   "keys")
 (which-key-alias "C-x 8 0" "ZWS")
@@ -2711,3 +2726,5 @@ Report the number of fractions replaced."
 ; LocalWords:  kMDItemCFBundleIdentifier mdfind nndraft defvar nnimap
 ; LocalWords:  funcall ecompleterc nntp vspace parskip perl cb img
 ; LocalWords:  abbrev bullwinkle natasha Inconsolata multimarkdown
+; LocalWords:  usepackage paperwidth paperheight setmainfont fontsize
+; LocalWords:  parindent

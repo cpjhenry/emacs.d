@@ -38,8 +38,13 @@
     ("3x5" "#+LATEX_HEADER: \\usepackage[paperwidth=3in,paperheight=5in,margin=0in,top=0.25in,bottom=0in]{geometry}
 #+LATEX_HEADER: \\usepackage[fontsize=9.5,parindent=0pt]{fontsize}
 #+LATEX_HEADER: \\newenvironment{cardtable}[1]{\\begin{tabular}{#1}}{\\end{tabular}}" nil :count 0)
-    ("hdr" "#+LATEX_HEADER:" nil :count 142)
-    ("lat" "#+LATEX:" nil :count 64)
+    ("4x6" "#+LATEX_HEADER: \\usepackage[paperwidth=4in,paperheight=6in,margin=0in,top=0.25in,bottom=0in]{geometry}
+#+LATEX_HEADER: \\setmainfont{Courier Prime}
+#+LATEX_HEADER: \\usepackage[fontsize=12,parindent=0pt]{fontsize}
+#+LATEX_HEADER: \\newfontfamily\\dittofont{Hiragino Sans}[Scale=0.75]
+#+LATEX_HEADER: \\newcommand{\\ditto}{{\\dittofont\\bfseries〃}}" nil :count 0)
+    ("hdr" "#+LATEX_HEADER:" nil :count 143)
+    ("lat" "#+LATEX:" nil :count 65)
     ("mapleleaf" "\\twemoji{maple leaf}" nil :count 0)
     ("myabstract" "#+LATEX: \\begin{abstract}
 #+LATEX: \\noindent\\parindent=0pt\\parskip=.5\\baselineskip plus 2pt

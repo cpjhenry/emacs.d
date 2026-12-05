@@ -61,6 +61,64 @@
      (goto-char (point-max))
      (recenter -1))))
 
+(defun cpj/elfeed-chunk-slashdot ()
+  "Break and reflow excessively long Slashdot paragraphs."
+  (interactive)
+  (when (and (derived-mode-p 'elfeed-show-mode)
+             elfeed-show-entry
+             (string-match-p
+              "slashdot\\.org"
+              (elfeed-feed-url
+               (elfeed-entry-feed elfeed-show-entry))))
+    (let ((inhibit-read-only t)
+          (sentence-end-double-space nil)
+          (fill-column
+	   (or shr-width
+	       (floor (/ (window-body-width)
+			 (expt text-scale-mode-step
+			       text-scale-mode-amount)))))
+          (threshold 500))
+      (save-excursion
+        (goto-char (point-min))
+        ;; Skip article headers.
+        (when (re-search-forward "^[ \t]*$" nil t)
+          (forward-line 1)
+          (while (not (eobp))
+            (skip-chars-forward " \t\n")
+            (unless (eobp)
+              (let* ((start (line-beginning-position))
+		     (origin start)
+                     (fill-prefix
+                      (buffer-substring-no-properties
+                       start (point)))
+                     (end (copy-marker
+                           (save-excursion
+                             (forward-paragraph)
+                             (point)) t)))
+                (when (> (- end start) threshold)
+                  (while (> (- end start) threshold)
+                    (goto-char (+ start threshold))
+                    (forward-sentence)
+                    (if (< (point) end)
+                        (progn
+                          (skip-chars-forward " \t\n" end)
+                          (if (< (point) end)
+                              (progn
+                                (delete-region
+                                 (point)
+                                 (progn
+                                   (skip-chars-backward
+                                    " \t\n" start)
+                                   (point)))
+                                (insert "\n\n")
+                                (setq start (point))
+                                (insert fill-prefix))
+                            (setq start end)))
+                      (setq start end)))
+                  (fill-region origin end))
+                (goto-char end)
+                (set-marker end nil)))))))))
+
 
 ;;; Tidy show buffer
 (defcustom cpj/elfeed-show-hidden-fields

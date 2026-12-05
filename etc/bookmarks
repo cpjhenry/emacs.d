@@ -2,12 +2,16 @@
 ;;; This format is meant to be slightly human-readable;
 ;;; nevertheless, you probably don't want to edit it.
 ;;; -*- End Of Bookmark File Format Version Stamp -*-
-(("org-refile-last-stored"
-  (filename . "~/Documents/org/Emacs nix and Homebrew.org")
-  (front-context-string . "** [[elfeed:plan")
-  (rear-context-string . "rom clipboard]]\n")
-  (position . 47980)
-  (last-modified 27238 7376 468851 0))
+(("Standard Ebooks: Public Domain Novels, Poetry, & Non-Fiction"
+  (position . 9596)
+  (location . "gemini://zaibatsu.circumlunar.space/~sloum/collections/se.gmi")
+  (handler . elpher-bookmark-jump))
+("org-refile-last-stored"
+ (filename . "~/Documents/org/Emacs nix and Homebrew.org")
+ (front-context-string . "** [[elfeed:plan")
+ (rear-context-string . "rom clipboard]]\n")
+ (position . 47980)
+ (last-modified 27238 7376 468851 0))
 ("(emacs) Projects"
  (front-context-string . "\n29.2 Working wi")
  (rear-context-string . "Up: Maintaining\n")
@@ -18,10 +22,10 @@
  (handler . Info-bookmark-jump))
 ("org-capture-last-stored"
  (filename . "~/Documents/org/notes.org")
- (front-context-string . "** [[https://iep")
+ (front-context-string . "** [[https://gpu")
  (rear-context-string . "n Should Know]]\n")
  (position . 41897)
- (last-modified 27399 43141 228974 0))
+ (last-modified 27408 14111 945362 0))
 ("2023-05-10 - Six years of gopher"
  (position . 684)
  (location . "gemini://zaibatsu.circumlunar.space/users/solderpunk/gemlog/six-years-of-gopher.gmi")

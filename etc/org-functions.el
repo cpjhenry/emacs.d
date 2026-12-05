@@ -602,6 +602,24 @@ Example:
     (message "Moved %d recipes to %s"
              (length recipes) target-file)))
 
+;; add longdash
+(defun cpj/org-latex-longdash (text backend _info)
+  "Render exactly four consecutive hyphens as four joined em dashes."
+  (if (org-export-derived-backend-p backend 'latex)
+      (replace-regexp-in-string
+       "-+"
+       (lambda (s)
+         (if (string= s "----")
+             (mapconcat #'identity
+                        (make-list 4 "\\textemdash")
+                        "\\kern-.11em")
+           s))
+       text t t)
+    text))
+
+(add-hook 'org-export-filter-plain-text-functions
+          #'cpj/org-latex-longdash)
+
 
 ;;; Convert to org-mode from other formats
 ;; https://jao.io/blog/eww-to-org.html

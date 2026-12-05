@@ -26,19 +26,34 @@
 ;;; Code:
 (require 'org)
 
-(defcustom org-paragraph-preview-latex-header nil
+(defcustom org-paragraph-preview-latex-includes nil
   "LaTeX header file included in preview export buffers."
   :type '(choice (const :tag "None" nil) file)
   :group 'org-paragraph-preview)
 
+(defcustom org-paragraph-preview-latex-headers nil
+  "List of LaTeX header directives inserted into preview export buffers."
+  :type '(repeat string)
+  :group 'org-paragraph-preview)
+
 (defcustom org-paragraph-preview-latex-directives nil
-  "List of LaTeX directives inserted into preview export buffers."
+  "List of LaTeX body directives inserted into preview export buffers."
   :type '(repeat string)
   :group 'org-paragraph-preview)
 
 (defcustom org-paragraph-preview-limit 40
   "Default maximum paragraph preview length."
   :type 'integer
+  :group 'org-paragraph-preview)
+
+(defcustom org-paragraph-preview-translations
+  '(("\\first{}"  . "1^{st}")
+    ("\\second{}" . "2^{nd}")
+    ("\\third{}"  . "3^{rd}")
+    ("\\ditto{}"  . "\""))
+  "Literal text translations applied to Org paragraph previews.
+Each entry is a cons cell of original text and replacement text."
+  :type '(alist :key-type string :value-type string)
   :group 'org-paragraph-preview)
 
 (defun org-paragraph-preview--shorten (text limit)
@@ -64,6 +79,15 @@ an ellipsis, and preserve the final word including punctuation."
        ellipsis
        last-word))))
 
+(defun org-paragraph-preview--translate (text)
+  "Apply configured preview translations to TEXT."
+  (dolist (translation org-paragraph-preview-translations text)
+    (setq text
+          (replace-regexp-in-string
+           (regexp-quote (car translation))
+           (cdr translation)
+           text t t))))
+
 (defun org-paragraph-preview (&optional limit)
   "Create an Org export buffer with paragraphs shortened to LIMIT characters.
 Headings are preserved.  Paragraphs are each reduced to one line ending
@@ -80,27 +104,35 @@ with an ellipsis when truncated."
     (with-current-buffer (get-buffer-create "*Org Paragraph Preview*")
       (erase-buffer)
 
-      ;; Insert and clean source material.
-      (insert (replace-regexp-in-string "\n\\{3,\\}" "\n\n" text))
+      ;; Translate, insert and clean source material.
+      (insert
+       (replace-regexp-in-string
+	"\n\\{3,\\}" "\n\n"
+	(org-paragraph-preview--translate text)))
       (goto-char (point-min))
       (flush-lines "^#\\+\\(LATEX\\|LATEX_HEADER\\|ATTR_\\|BEGIN_EXPORT\\|END_EXPORT\\)")
 
       ;; Add generated export scaffold.
       (goto-char (point-min))
-      (when org-paragraph-preview-latex-header
+
+      (when org-paragraph-preview-latex-includes
 	(insert (format "#+INCLUDE: %S\n"
-			org-paragraph-preview-latex-header)))
+			org-paragraph-preview-latex-includes)))
 
-      (when org-paragraph-preview-latex-directives
-	(dolist (directive org-paragraph-preview-latex-directives)
-	  (insert (format "#+LATEX: %s\n" directive))))
+      (dolist (header org-paragraph-preview-latex-headers)
+	(insert (format "#+LATEX_HEADER: %s\n" header)))
 
-      (when (or org-paragraph-preview-latex-header
+      (dolist (directive org-paragraph-preview-latex-directives)
+	(insert (format "#+LATEX: %s\n" directive)))
+
+      (when (or org-paragraph-preview-latex-includes
+		org-paragraph-preview-latex-headers
 		org-paragraph-preview-latex-directives)
 	(insert "\n"))
 
       ;; Now treat it as Org.
       (org-mode)
+      (goto-char (point-min))
       (while (re-search-forward "^\\([^*\n#].+\\(?:\n[^*\n#].+\\)*\\)" nil t)
         (let* ((beg (match-beginning 1))
                (end (match-end 1))
