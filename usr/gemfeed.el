@@ -23,6 +23,7 @@
 (require 'url-expand)
 (require 'url-util)
 (require 'elpher)
+(require 'easymenu)
 
 (require 'network-stream)
 (require 'gnutls)
@@ -42,6 +43,14 @@
 (defvar gemfeed-last-scan nil)
 (defvar gemfeed-previous-scan nil "Snapshot of the state preceding the most recent scan.")
 (defvar gemfeed--loaded nil)
+
+(defcustom gemfeed-feed-column-width 24
+  "Width of the feed name column in Gemfeed."
+  :type 'integer
+  :group 'gemfeed)
+
+(defvar-local gemfeed-filter nil
+  "Regular expression used to filter the displayed edition.")
 
 ;;; Persistence
 
@@ -255,7 +264,17 @@ Return a plist containing :date and :title, or nil if undated."
                          (match-string 1 label)
                          (match-string 2 label)
                          (match-string 3 label))
-            title (match-string 4 label))))
+            title (match-string 4 label)))
+
+     ;; Trailing YYYYMMDD (e.g. cl-yag generated phlogs).
+     ((string-match
+       "\\`\\(.+?\\)[ \t]*\\([12][0-9]\\{3\\}\\)\\([01][0-9]\\)\\([0-3][0-9]\\)\\'"
+       label)
+      (setq date (format "%s-%s-%s"
+			 (match-string 2 label)
+			 (match-string 3 label)
+			 (match-string 4 label))
+	    title (string-trim (match-string 1 label)))))
 
     (when date
       (list :date date
@@ -628,11 +647,40 @@ The previous edition can be restored with `gemfeed-undo-scan'."
       (goto-char (point-min))
       (pop-to-buffer (current-buffer)))))
 
+;;; Filter
+
+(defun gemfeed--matches-filter-p (entry)
+  "Return non-nil if ENTRY matches the current filter."
+  (or (null gemfeed-filter)
+      (let ((case-fold-search t))
+        (string-match-p
+         gemfeed-filter
+         (concat (plist-get entry :date) " "
+                 (gemfeed--display-feed entry) " "
+                 (plist-get entry :title))))))
+
+(defun gemfeed-filter (regexp)
+  "Filter the current edition by REGEXP.
+An empty expression clears the filter."
+  (interactive
+   (list (read-string "Gemfeed filter: " gemfeed-filter)))
+  (unless (string-empty-p regexp)
+    (string-match-p regexp ""))
+  (setq gemfeed-filter
+        (unless (string-empty-p regexp) regexp))
+  (gemfeed))
+
+(defun gemfeed-clear-filter ()
+  "Clear the active Gemfeed filter."
+  (interactive)
+  (gemfeed-filter ""))
+
 ;;; Presentation
 
 (defvar gemfeed-mode-map
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map tabulated-list-mode-map)
+    (define-key map (kbd "/") #'gemfeed-filter)
     (define-key map (kbd "RET") #'gemfeed-open)
     (define-key map (kbd "R") #'gemfeed-reset)
     (define-key map (kbd "S") #'gemfeed-stats)
@@ -644,12 +692,39 @@ The previous edition can be restored with `gemfeed-undo-scan'."
     (define-key map (kbd "q") #'quit-window)
     map))
 
+(easy-menu-define gemfeed-menu gemfeed-mode-map
+  "Menu for Gemfeed."
+  '("Gemfeed"
+    ["Open Article" gemfeed-open t]
+    ["Filter Edition" gemfeed-filter t]
+    ["Clear Filter" gemfeed-clear-filter
+     :enable gemfeed-filter]
+    "---"
+    ["Scan Subscriptions" gemfeed-scan t]
+    ["Reset Edition" gemfeed-reset t]
+    ["Undo Last Scan" gemfeed-undo-scan
+     :enable gemfeed-previous-scan]
+    "---"
+    ["Subscribe" gemfeed-subscribe t]
+    ["Unsubscribe" gemfeed-unsubscribe
+     :enable gemfeed-subscriptions]
+    ["Rename Subscription" gemfeed-rename-subscription
+     :enable gemfeed-subscriptions]
+    ["List Subscriptions" gemfeed-list-subscriptions t]
+    "---"
+    ["Statistics" gemfeed-stats t]
+    "---"
+    ["Customize Gemfeed"
+     (customize-group 'gemfeed) t]
+    ["Quit" quit-window t]))
+
 (define-derived-mode gemfeed-mode tabulated-list-mode "Gemfeed"
   "Major mode for Gemini / Gopher subscription updates."
   (setq tabulated-list-format
-        [("Date" 12 t)
-         ("Feed" 24 t)
-         ("Title" 0 t)])
+	(vector
+	 '("Date" 12 t)
+	 (list "Feed" gemfeed-feed-column-width t)
+	 '("Title" 0 t)))
   (setq tabulated-list-padding 2)
   (setq tabulated-list-sort-key '("Date" . t))
   (tabulated-list-init-header))
@@ -686,12 +761,20 @@ The previous edition can be restored with `gemfeed-undo-scan'."
                     (plist-get entry :date)
                     (gemfeed--display-feed entry)
                     (plist-get entry :title))))
-           gemfeed-results))
+           (cl-remove-if-not #'gemfeed--matches-filter-p
+			     gemfeed-results)))
     (setq mode-line-process
-	  (format " [Feeds: %d; Articles: %d; %s]"
-        (length gemfeed-subscriptions)
-        (length gemfeed-results)
-        (or gemfeed-last-scan "Not scanned")))
+	  (format " [%d feeds; %s articles%s; %s]"
+		  (length gemfeed-subscriptions)
+		  (if gemfeed-filter
+                      (format "%d/%d"
+                              (length tabulated-list-entries)
+                              (length gemfeed-results))
+                    (number-to-string (length gemfeed-results)))
+		  (if gemfeed-filter
+                      (format "; /%s/" gemfeed-filter)
+                    "")
+		  (or gemfeed-last-scan "Never scanned")))
     (tabulated-list-print t)
     (pop-to-buffer (current-buffer))))
 

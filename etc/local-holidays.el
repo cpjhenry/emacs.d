@@ -83,7 +83,6 @@ and related calendar references."
                 "Simchat Torah")))
     (holiday-hebrew-rosh-hashanah))))
 
-
 ;;; -- Set holiday variables --
 ;; Static holiday lists vs computed holiday generators (solar, Bahá’í, etc.)
 
