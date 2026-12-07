@@ -34,18 +34,49 @@
 ;; In short:
 ;;     observance -> holiday list
 ;;     remembrance -> diary
+;;
+;; Jurisdictional scope:
+;;
+;; `holiday-local-holidays' contains observances recognized nationally
+;; in Canada, provincially, or within the local community.
+;;
+;; Recognition elsewhere does not, by itself, warrant inclusion.
+;; Foreign and international observances may be included in other
+;; holiday categories where relevant, or retained in the diary as
+;; matters of personal interest.
+;;
+;; Midsummer / Midwinter: Traditional vs. Astronomical Reckoning
+;;
+;; Under the traditional quarter-day and cross-quarter-day reckoning:
+;;
+;; Season    Beginning              Midpoint
+;; --------  --------------------   ----------------
+;; Spring    Candlemas (February)   Spring Equinox
+;; Summer    May Day                Summer Solstice
+;; Autumn    Lammas (August)        Autumn Equinox
+;; Winter    All Hallows (November) Winter Solstice
+;;
+;; This arrangement corresponds more closely to the annual cycle
+;; of daylight, than temperature.
+;;
+;; Whereas modern astronomical reckoning places the beginning of
+;; summer and winter at their respective solstices, traditional
+;; reckoning places those seasons around their solstices, thereby
+;; giving meaning to the terms Midsummer and Midwinter.
+;;
+;; The modern astronomical, traditional agricultural, and
+;; meteorological calendars represent different interpretations
+;; of the same natural phenomena.
 
 ;;; Code:
-(require 'calendar-holiday-extras)
-(require 'cal-tex)
 (require 'lunar)
 (require 'time)
+(require 'cal-julian)
 
 ;; Supplied by separately loaded local calendar modules.
 (defvar holiday-buddhist-holidays)
 (defvar holiday-hindu-holidays)
 (defvar holiday-discordian-observances)
-(defvar holiday-mercury-retrograde)
 
 (message "→ Setting holidays and time defaults.")
 
@@ -104,6 +135,7 @@ and related calendar references."
      (holiday-fixed 11 11   "Remembrance Day")
      (holiday-fixed 12 26   "Boxing Day")
 
+     (holiday-fixed 1 19    "Dead of Winter") ; Ottawa climatological marker
      (holiday-fixed 1 21    "Lincoln Alexander Day")
      (holiday-fixed 2 2     "Groundhog Day")
      (holiday-fixed 2 14    "Valentine's Day")
@@ -115,17 +147,27 @@ and related calendar references."
      (holiday-fixed 4 6     "Tartan Day")
      (holiday-fixed 4 9     "Vimy Ridge Day")
      (holiday-fixed 4 22    "Earth Day")
+     (holiday-fixed 4 28    "Workers' Memorial Day")
      (holiday-float 5 0 1   "Bereaved Mother's Day")
      (holiday-float 5 0 2   "Mother's Day")
      (holiday-fixed 5 5     "Red Dress Day")
+     (holiday-fixed 5 8     "VE Day")
+     (holiday-fixed 5 12    "Robert Baldwin Day") ;; Proposed by Ontario Bill 75 (2000); not enacted.
      (holiday-float 6 0 3   "Father's Day")
      (holiday-fixed 6 21    "Indigenous Peoples Day")
      (holiday-fixed 6 24    "Saint-Jean-Baptiste")
-     (holiday-float 7 0 -1  "Garland Sunday")
+     (holiday-fixed 6 27    "Canadian Multiculturalism Day")
+     (holiday-fixed 8 1     "Emancipation Day")
      (holiday-fixed 8 9     "Peacekeepers' Day")
+     (holiday-fixed 8 15    "VJ Day")
+     (holiday-float 9 0 -1  "Police Memorial Day")
      (holiday-float 9 0 2   "Grandparents' Day")
+     (holiday-fixed 9 25    "Franco-Ontarian Day")
+     (holiday-fixed 10 18   "Persons Day")
      (holiday-fixed 10 31   "Halloween")
      (holiday-float 11 0 -1 "Remembrance Sunday" 14)
+     (holiday-fixed 11 8    "Indigenous Veterans Day")
+     (holiday-fixed 11 10   "Lost Mariners' Remembrance")
      (holiday-fixed 12 6    "White Ribbon Day")
      (holiday-fixed 12 11   "Statute of Westminster"))
 
@@ -156,17 +198,21 @@ and related calendar references."
      (holiday-float 11 1 4 "Cyber Monday" 5))
 
    holiday-other-holidays
-   '((holiday-fixed 12 26  "Kwanzaa")
+   '((holiday-float 7 0 -1 "Garland Sunday") ; traditional pilgrimage to Croagh Patrick
+     (holiday-fixed 12 17  "Saturnalia")
+     (holiday-fixed 12 23  "Festivus")
+     (holiday-fixed 12 26  "Kwanzaa")
 
      (holiday-julian 1 1  "Old New Year")
      (holiday-julian 2 14 "Old St. Valentine's Day"))
 
    holiday-bahai-holidays
-  '((holiday-bahai-naw-ruz))
+   '((holiday-bahai-naw-ruz))
 
    holiday-christian-holidays
    '((holiday-easter-etc)
      (holiday-easter-etc 1 "Easter Monday")
+     (holiday-fixed 12 24 "Christmas Eve")
      (holiday-fixed 12 25 "Christmas")
      (if calendar-christian-all-holidays-flag
          (append
@@ -205,31 +251,28 @@ and related calendar references."
           (holiday-chinese 9 9 "Double Ninth Festival");  ; 重阳 / Double Yang Festival
 	  (holiday-chinese 10 1 "Winter Clothes Festival")))) ; 寒衣 / Hanyi Festival
 
+   holiday-solar-holidays
+   (append
+    '((solar-equinoxes-only))
+    (remove '(solar-equinoxes-solstices)
+            (eval (car (get 'holiday-solar-holidays 'standard-value))))
+    '(
+      ;; Traditional Midsummer observance
+      (holiday-fixed 6 23 "Midsummer's Eve")
+      (holiday-fixed 6 24 "Midsummer")
+
+      ;; Winter Solstice and its eve
+      (let ((solstice
+	     (floor (nth 1 (solar-equinoxes/solstices 3 displayed-year)))))
+	(append
+	 (holiday-fixed 12 (1- solstice) "Longest Night")
+	 (holiday-fixed 12 solstice "Midwinter")))
+
+      (holiday-mercury-retrograde)
+      (holiday-galactic-tick-day)))
+
    lunar-phase-names
    '("New Moon" "First Quarter" "Full Moon" "Last Quarter")
-
-   holiday-solar-holidays
-   '((solar-equinoxes-only)
-     (holiday-sexp calendar-daylight-savings-starts
-		   (format "Daylight Saving Time begins %s"
-			   (solar-time-string
-			    (/ calendar-daylight-savings-starts-time (float 60))
-			    calendar-standard-time-zone-name)))
-     (holiday-sexp calendar-daylight-savings-ends
-		   (format "Daylight Saving Time ends %s"
-			   (solar-time-string
-			    (/ calendar-daylight-savings-ends-time (float 60))
-			    calendar-daylight-time-zone-name)))
-
-     ;; Traditional Midsummer observance
-     (holiday-fixed 6 23 "Midsummer's Eve")
-     (holiday-fixed 6 24 "Midsummer")
-
-     ;; Winter Solstice
-     (holiday-fixed 12 (floor (nth 1 (solar-equinoxes/solstices 3 displayed-year))) "Midwinter")
-
-     (holiday-mercury-retrograde)
-     (holiday-galactic-tick-day))
 
    zoneinfo-style-world-list
    '(("Pacific/Honolulu" "Hawai'i")
@@ -258,9 +301,8 @@ and related calendar references."
   '((holiday-fixed 1 28  "St. Thomas Aquinas (Academics)")
     (holiday-fixed 2 5   "St. Agatha")
     (holiday-fixed 3 1   "St. David (Wales)")
-    (holiday-fixed 3 16  "St. Urho (Finland)")
+    (holiday-fixed 3 16  "St. Urho (Finnish-American)")
     (holiday-fixed 3 17  "St. Patrick (Ireland)")
-    ;(holiday-fixed 4 17  "St. Kateri Tekakwitha (Indigenous)")
     (holiday-fixed 4 23  "St. George (Soldiers)")
     (holiday-fixed 5 4   "St. Florian (Firefighters)")
     (holiday-fixed 5 30  "St. Joan of Arc")
@@ -274,7 +316,6 @@ and related calendar references."
     (holiday-fixed 9 18  "St. Joseph of Cupertino (Astronauts)")
     (holiday-fixed 9 29  "St. Michael (Police)")
     (holiday-fixed 9 30  "St. Jerome (Libraries)")
-    ;(holiday-fixed 10 16 "St. Marguerite d'Youville (Poverty)")
     (holiday-fixed 10 22 "St. John Paul II")
     (holiday-fixed 10 25 "St. Minias")
     ;(holiday-fixed 11 30 "St. Andrew (Scotland)") ; see Scottish Observances
@@ -353,3 +394,4 @@ and related calendar references."
 ; LocalWords:  bahai Deepavali Kartik Amavasya panchang दीपावली Iyyar
 ; LocalWords:  Jayanti Tamuz Tishrei Cheshvan Sh'vat amavasya Kartika
 ; LocalWords:  HaShanah Shemini Atzeret Simchat Hanyi Bahá’Í 寒衣
+; LocalWords:  Croagh

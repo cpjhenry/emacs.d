@@ -3,13 +3,11 @@
 ;;; Code:
 (require 'calendar)
 (require 'holidays)
-(require 'lunar)
 (require 'solar)
-(require 'parse-time)
-(require 'cal-julian)
 
 (require 'cl-lib)
 (require 'diary-lib)
+(require 'parse-time)
 (defvar displayed-year)
 (defvar displayed-month)
 
@@ -343,7 +341,7 @@ Each weekday is a symbol such as `monday', `tuesday', or `saturday'."
 
       (display-buffer (current-buffer)))))
 
-(provide 'calendar-routines)
+(provide 'calendar-functions)
 ;;; calendar-functions.el ends here.
 
 ;; Local Variables:

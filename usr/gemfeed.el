@@ -1,18 +1,38 @@
 ;;; gemfeed.el --- Gemini / Gopher subscription reader -*- lexical-binding: t; -*-
 
-;; Version: 0.1
+;; Version: 0.9
 ;; Package-Requires: ((emacs "29.1") (elpher "3.7.0"))
 
 ;;; Commentary:
 
-;; A lightweight Gemini / Gopher subscription manager.
+;; Gemfeed is a lightweight subscription manager for Gemini and
+;; Gopher publications, conceived as a newspaper for the Small
+;; Internet rather than a conventional feed reader.
 ;;
-;; Scanning discovers new articles.
-;; Reading articles does not change their state.
-;; Opening Gemfeed does not initiate a scan.
+;; Each scan publishes a new edition of newly discovered articles.
+;; The current edition remains available until the next successful
+;; scan. Previous editions can be recovered by undoing the last scan,
+;; or a complete edition can be assembled from available articles.
 ;;
-;; Discovery, not obligation.
-;; PLE: min(εₘ)
+;; Subscribing to a publication initializes that subscription and
+;; augments the current edition without rescanning other publications.
+;; Articles may be filtered by date, publication or title, without
+;; altering the underlying edition.
+;;
+;; Gemfeed uses Elpher to display articles. Subscription aliases,
+;; discovery history and the current edition persist across Emacs
+;; sessions.
+;;
+;; By design:
+;;
+;; - Opening Gemfeed does not initiate a scan.
+;; - Reading an article does not change its state.
+;; - There are no unread counts or reading obligations.
+;; - There is no background polling or automatic scanning.
+;; - The reader determines when a new edition is published.
+;;
+;; The availability of information does not constitute an
+;; obligation to acquire it.
 
 ;;; Code:
 
@@ -100,26 +120,47 @@
 
 ;;; Subscriptions
 
+(defun gemfeed--initialize-subscription (url)
+  "Retrieve and initialize the subscription at URL."
+  (let* ((started (float-time))
+         (entries (gemfeed--retrieve url))
+         (new (gemfeed--discover url entries t t)))
+    (setq gemfeed-results
+          (append gemfeed-results new))
+    (gemfeed--report-scan
+     url entries new (- (float-time) started))
+    (length new)))
+
 (defun gemfeed-subscribe (url)
-  "Subscribe to a Gemini or Gopher feed at URL."
+  "Subscribe to a Gemini or Gopher feed at URL.
+Initialize the subscription and refresh any existing Gemfeed buffer."
   (interactive "sFeed URL: ")
   (gemfeed--load)
   (setq url (string-trim url))
-  (cond
-   ((string-prefix-p "gemini://" url) nil)
-   ((string-prefix-p "gopher://" url)
-    (unless (equal
-             (elpher-address-type
-              (elpher-address-from-url url))
-             '(gopher ?1))
-      (user-error "Not a Gopher directory")))
-   (t
-    (user-error "Not a Gemini or Gopher feed URL")))
+
+  (unless (or (string-prefix-p "gemini://" url)
+              (and (string-prefix-p "gopher://" url)
+                   (equal (elpher-address-type
+                           (elpher-address-from-url url))
+                          '(gopher ?1))))
+    (user-error "Not a Gemini or Gopher feed URL"))
+
   (if (member url gemfeed-subscriptions)
-      (message "Already subscribed")
+      (message "Already subscribed to %s" url)
+
     (push url gemfeed-subscriptions)
+
+    (condition-case err
+        (gemfeed--initialize-subscription url)
+      (error
+       (message "Gemfeed: Initialization failed for %s: %s"
+                url (error-message-string err))))
+
     (gemfeed--save)
-    (message "Subscribed to %s" url)))
+
+    (when-let ((buffer (get-buffer "*Gemfeed*")))
+      (with-current-buffer buffer
+        (gemfeed--refresh)))))
 
 (defun gemfeed-subscribe-current ()
   "Subscribe to the current Elpher page."
@@ -171,6 +212,9 @@
 	gemfeed-aliases
 	(assoc-delete-all url gemfeed-aliases))
   (gemfeed--save)
+  (when-let ((buffer (get-buffer "*Gemfeed*")))
+    (with-current-buffer buffer
+      (gemfeed--refresh)))
   (message "Unsubscribed from %s" url))
 
 (defun gemfeed-list-subscriptions ()
@@ -211,7 +255,9 @@ An empty NAME removes the alias."
     (setf (alist-get url gemfeed-aliases nil nil #'equal)
           name))
   (gemfeed--save)
-  (gemfeed)
+  (when-let ((buffer (get-buffer "*Gemfeed*")))
+    (with-current-buffer buffer
+      (gemfeed--refresh t)))
   (message
    (if (string-empty-p name)
        "Gemfeed: alias removed"
@@ -274,7 +320,28 @@ Return a plist containing :date and :title, or nil if undated."
 			 (match-string 2 label)
 			 (match-string 3 label)
 			 (match-string 4 label))
-	    title (string-trim (match-string 1 label)))))
+	    title (string-trim (match-string 1 label))))
+
+     ;; Leading YY/MM/DD.
+     ((string-match
+       "\\`\\([0-9]\\{2\\}\\)/\\([0-9]\\{2\\}\\)/\\([0-9]\\{2\\}\\)[ \t]+\\(.+\\)\\'"
+       label)
+      (setq date (format "20%s-%s-%s"
+			 (match-string 1 label)
+			 (match-string 2 label)
+			 (match-string 3 label))
+	    title (match-string 4 label)))
+
+     ;; Leading YYYYMMDD-HHMM-title.
+     ((string-match
+       "\\`\\([0-9]\\{4\\}\\)\\([0-9]\\{2\\}\\)\\([0-9]\\{2\\}\\)-[0-9]\\{4\\}-\\(.+\\)\\'"
+       label)
+      (setq date (format "%s-%s-%s"
+			 (match-string 1 label)
+			 (match-string 2 label)
+			 (match-string 3 label))
+	    title (replace-regexp-in-string
+		   "-" " " (match-string 4 label)))))
 
     (when date
       (list :date date
@@ -745,39 +812,51 @@ An empty expression clears the filter."
       (elpher-with-clean-buffer
        (elpher-visit-page page)))))
 
+(defun gemfeed--refresh (&optional full)
+  "Refresh the Gemfeed display.
+With FULL non-nil, redraw all entries."
+  (unless (derived-mode-p 'gemfeed-mode)
+    (user-error "Not a Gemfeed buffer"))
+  (setq tabulated-list-entries
+        (mapcar
+         (lambda (entry)
+           (list entry
+                 (vector
+                  (plist-get entry :date)
+                  (gemfeed--display-feed entry)
+                  (plist-get entry :title))))
+         (cl-remove-if-not #'gemfeed--matches-filter-p
+                           gemfeed-results)))
+
+  (setq mode-line-process
+        (format " [%d feeds; %s articles%s; %s]"
+                (length gemfeed-subscriptions)
+                (if gemfeed-filter
+                    (format "%d/%d"
+                            (length tabulated-list-entries)
+                            (length gemfeed-results))
+                  (number-to-string (length gemfeed-results)))
+                (if gemfeed-filter
+                    (format "; /%s/" gemfeed-filter)
+                  "")
+                (or gemfeed-last-scan "Never scanned")))
+
+  (tabulated-list-print t (not full)))
+
 ;;;###autoload
 (defun gemfeed ()
-  "Display the results of the last Gemini / Gopher feed scan."
+  "Display the current Gemfeed edition."
   (interactive)
   (gemfeed--load)
-  (with-current-buffer (get-buffer-create "*Gemfeed*")
-    (unless (derived-mode-p 'gemfeed-mode)
-      (gemfeed-mode))
-    (setq tabulated-list-entries
-          (mapcar
-           (lambda (entry)
-             (list entry
-                   (vector
-                    (plist-get entry :date)
-                    (gemfeed--display-feed entry)
-                    (plist-get entry :title))))
-           (cl-remove-if-not #'gemfeed--matches-filter-p
-			     gemfeed-results)))
-    (setq mode-line-process
-	  (format " [%d feeds; %s articles%s; %s]"
-		  (length gemfeed-subscriptions)
-		  (if gemfeed-filter
-                      (format "%d/%d"
-                              (length tabulated-list-entries)
-                              (length gemfeed-results))
-                    (number-to-string (length gemfeed-results)))
-		  (if gemfeed-filter
-                      (format "; /%s/" gemfeed-filter)
-                    "")
-		  (or gemfeed-last-scan "Never scanned")))
-    (tabulated-list-print t)
-    (pop-to-buffer (current-buffer))))
+  (let ((buffer (get-buffer-create "*Gemfeed*")))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'gemfeed-mode)
+        (gemfeed-mode))
+      (gemfeed--refresh))
+    (pop-to-buffer buffer)))
 
 (provide 'gemfeed)
 
 ;;; gemfeed.el ends here
+
+; LocalWords:  sFeed yag phlogs GnuTLS

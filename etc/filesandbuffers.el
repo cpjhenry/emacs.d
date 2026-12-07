@@ -571,12 +571,6 @@ and available through `exec-path'."
 
 
 ;; web browsing
-(declare-function elpher-go "")
-(defun elpher:eww-browse-url (original url &optional new-window)
-  "Handle gemini links."
-  (cond ((string-match-p "\\`\\(gemini\\|gopher\\)://" url) (elpher-go url))
-	(t (funcall original url new-window))))
-
 (defun cpj/use-system-browser ()
   "Use the macOS default browser for URL handling."
   (interactive)

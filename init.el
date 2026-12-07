@@ -3,8 +3,6 @@
 ;;; Commentary:
 ;; brew install --cask emacs-plus-app
 
-;; `auto-insert' inserts code templates, including GPL notice.
-
 ;; Naming convention:
 ;;
 ;; - `cpj/' functions are my own utilities, helpers, commands, and
@@ -13,6 +11,11 @@
 ;; - `my/' functions are local replacements or wrappers around
 ;;   existing package functions, usually preserving the original
 ;;   intent while changing behaviour, interactivity, or presentation.
+
+;; cpj/elisp-header
+;; cpj/elisp-footer
+;; cpj/package-metadata
+;; cpj/insert-gpl-notice
 
 ;;; Code:
 ;; Initialize terminal
@@ -29,7 +32,7 @@
       (add-to-list 'load-path (directory-file-name path)))))
 
 ;; Environmental constants
-(message "→ Configuring environment.")
+(message "→ environment.")
 (defconst *mac* (eq system-type 'darwin))
 (defconst *gnu* (eq system-type 'gnu/linux))
 (defconst *w32* (eq system-type 'windows-nt))
@@ -247,7 +250,7 @@
 
 
 ;;; buffers
-(message "→ Configuring buffers.")
+(message "→ buffers.")
 
 ;; Libraries
 
@@ -580,7 +583,7 @@
   :bind (("C-c n" . narrow-dwim)))
 
 ;;; modeline
-(message "→ Configuring modeline.")
+(message "→ modeline.")
 (require 'battery)
 
 (use-package doom-modeline
@@ -829,6 +832,9 @@
 	tramp-auto-save-directory	(concat user-emacs-directory "var/tramp/auto-save/")
 	tramp-persistency-file-name	(concat user-emacs-directory "var/tramp/persistency"))
 
+;; Complete SSH host aliases only
+(tramp-set-completion-function "ssh" '((tramp-parse-sconfig "~/.ssh/config")))
+
 (defvar remote-tramp-bg "linen")
 (defun checker-tramp-file-hook () "File."
 	(when (file-remote-p buffer-file-name)
@@ -941,15 +947,18 @@
 
 
 ;;; calendar
-(message "→ Configuring calendar.")
-(load "calendar-functions" nil 'nomessage)
+(message "→ calendar.")
+(require 'calendar-functions) ; etc
 (require 'moon-holidays) ; usr/ -- Buddhist
 (require 'liturgical-year) ; usr/
 (require 'discordian-calendar) ; usr/
 (require 'mercury-retrograde) ; usr/
 (use-package hindu-calendar)
 (require 'hindu-diwali) ; usr/
+(require 'calendar-holiday-extras) ; usr/
 (require 'local-holidays) ; etc/
+
+(require 'cal-tex)
 
 (calendar-set-date-style 'iso)
 (setopt calendar-mark-holidays-flag t
@@ -979,7 +988,7 @@
   :ensure nil
   :commands year-calendar)
 
-(message "→ Configuring diary.")
+(message "→ diary.")
 (require 'diary-lib)
 (setopt diary-file (expand-file-name "~/Documents/diary")
         diary-list-include-blanks nil)
@@ -989,7 +998,7 @@
 (add-hook 'diary-fancy-display-mode-hook 'alt-clean-equal-signs)
 
 ;;; Timekeeping
-(message "→ Configuring timekeeping.")
+(message "→ timekeeping.")
 (use-package roman-clock ; usr/
   :ensure nil
   :bind (("C-c d r" . roman-clock)
@@ -1094,7 +1103,8 @@
      :utils "pandoc")))
 
 (use-package elpher
-  :bind   (:map elpher-mode-map
+  :bind   (("C-c e" . elpher) ; gopher / gemini
+	   :map elpher-mode-map
 		("[" . elpher-back)
 		("y" . elpher-copy-current-url))
   :hook	  (elpher-mode . (lambda ()
@@ -1103,14 +1113,23 @@
 	  (my/text-scale-increase)))
   :init	  (easy-menu-add-item global-map '(menu-bar tools)
 	    ["Gopher" elpher :help "Browse Gopherspace"] 'browse-web)
-  :config (advice-add 'eww-browse-url :around 'elpher:eww-browse-url))
+  :config (with-eval-after-load 'org
+  (elpher-org-mode-integration))
+  (defun cpj/elpher-capture ()
+    "Capture a field note about the current Elpher page."
+    (interactive)
+    (require 'org-capture)
+    (org-capture nil "e"))
+
+  (keymap-set elpher-mode-map "N" #'cpj/elpher-capture))
 
 (use-package gemfeed
   :ensure nil
   :commands (gemfeed gemfeed-scan
              gemfeed-subscribe-current
              gemfeed-subscribe-link)
-  :bind (:map elpher-mode-map
+  :bind (("C-c g" . gemfeed)
+	 :map elpher-mode-map
               ("+" . gemfeed-subscribe-link)
               ("=" . gemfeed-subscribe-current)
               ("G" . gemfeed)))
@@ -1124,6 +1143,9 @@
   (eww-readable-adds-to-history nil)
   (eww-search-confirm-send-region nil)
   (url-privacy-level '(email lastloc))
+
+  ;; Delegate Small Internet protocols to browse-url.
+  (eww-use-browse-url "\\`\\(mailto:\\|\\(gemini\\|gophers?\\|finger\\)://\\)")
   :bind
   (("C-x g" . browse-url-at-point)
    ("M-s M-w" . cpj/eww-search-words)
@@ -1135,6 +1157,11 @@
    ("M-n" . nil)
    :map eww-bookmark-mode-map
    ("w" . eww))
+  :init
+  ;; Route Small Internet URLs to Elpher before it is loaded.
+  (with-eval-after-load 'browse-url
+    (add-to-list 'browse-url-handlers
+		 '("\\`\\(gemini\\|gophers?\\|finger\\)://" . elpher-browse-url-elpher)))
   :config
   (url-setup-privacy-info)
   (keymap-unset eww-mode-map "C-c C-x M-w"))
@@ -1220,7 +1247,7 @@
 
 
 ;;; Text, Prog, and Markdown modes
-(message "→ Configuring editing modes.")
+(message "→ editing modes.")
 (require 'table)
 (when (< emacs-major-version 28)
   (defalias 'show-paren-local-mode 'show-paren-mode))
@@ -1229,11 +1256,13 @@
   :config (global-smart-tab-mode))
 
 (add-hook 'text-mode-hook
-	  (lambda ()
-	    (abbrev-mode)
-	    (goto-address-mode)
-	    ;; (table-recognize)
-	    (visual-line-mode)))
+          (lambda ()
+            (abbrev-mode 1)
+            ;; Org provides its own hyperlink handling.
+            (unless (derived-mode-p 'org-mode)
+              (goto-address-mode 1))
+            ;; (table-recognize)
+            (visual-line-mode 1)))
 
 (add-hook 'fill-nobreak-predicate #'fill-french-nobreak-p)
 
@@ -1424,7 +1453,7 @@
 
 
 ;;; Org-mode
-(message "→ Configuring `org'.")
+(message "→ `org'.")
 
 (setopt org-directory
         (expand-file-name "~/Documents/org/")
@@ -1532,13 +1561,17 @@
   (org-capture-templates
    '(("i" "Idea" entry
       (file+headline org-default-notes-file "Ideas")
-      "* %?\n")
+      "* %?")
      ("p" "Protocol" entry
       (file+headline org-default-notes-file "Inbox")
       "* %?[[%:link][%(transform-square-brackets-to-round-ones \"%:description\")]]\n%i\n")
      ("L" "Protocol Link" entry
       (file+headline org-default-notes-file "Inbox")
-      "* %?[[%:link][%(transform-square-brackets-to-round-ones \"%:description\")]]\n")))
+      "* %?[[%:link][%(transform-square-brackets-to-round-ones \"%:description\")]]\n")
+     ("e" "Elpher Field Note" entry
+      (file+headline org-default-notes-file "Field Notes")
+      "* %a\n%U\n\n%?"
+      :empty-lines 1)))
 
   ;; Refile.
   (org-refile-targets
@@ -1579,6 +1612,7 @@
   (require 'org-tempo)
   (require 'org-capture)
   (require 'org-protocol)
+  (require 'ol-man)
   (require 'ox)
   (require 'ox-latex)
   (require 'ox-md)
@@ -1650,6 +1684,18 @@
                     ("^#\\+begin_example " . "#\\+end_example$")
                     ("^#\\+BEGIN_EXAMPLE " . "#\\+END_EXAMPLE$")))
     (add-to-list 'ispell-skip-region-alist region))
+
+  ;; Enable Org to follow Gemini and Gopher links before Elpher is loaded,
+  ;; preserving lazy loading and custom link faces.
+  (org-link-set-parameters "gemini"
+			   :follow (lambda (path &optional _)
+				     (elpher-go (concat "gemini:" path)))
+			   :face '(:foreground "SteelBlue"))
+
+  (org-link-set-parameters "gopher"
+			   :follow (lambda (path &optional _)
+				     (elpher-go (concat "gopher:" path)))
+			   :face '(:foreground "SeaGreen"))
 
   ;; Custom entities.
   (add-to-list 'org-entities-user
@@ -1815,25 +1861,35 @@
       ("⅞"   . "{{{frac(7,8)}}}"))
     "Fraction spellings normalized by `my/org-normalize-fractions'.")
 
+  (defun cpj/org-in-link-p (pos)
+    "Return non-nil if POS is within an Org link."
+    (save-match-data
+      (save-excursion
+	(goto-char pos)
+	(org-element-lineage
+	 (org-element-context) '(link) t))))
+
   (defun cpj/org-normalize-fractions ()
     "Normalize common fractions in the accessible portion of the buffer.
-Report the number of fractions replaced."
+
+Preserve Org links and report the number of fractions replaced."
     (interactive)
     (let ((count 0))
       (save-mark-and-excursion
 	(dolist (replacement my/org-fraction-replacements)
           (goto-char (point-min))
           (while (search-forward (car replacement) nil t)
-            (replace-match (cdr replacement) t t)
-            (cl-incf count)))
+            (unless (cpj/org-in-link-p (match-beginning 0))
+              (replace-match (cdr replacement) t t)
+              (cl-incf count))))
 
 	;; Close up mixed numbers such as 1 1/2, 1-½, and 1–½.
 	(goto-char (point-min))
 	(while (re-search-forward
-		"\\b\\([0-9]+\\)[[:space:]\u00A0\u2010\u2011\u2012\u2013-]*\
-\\({{{frac([0-9]+,[0-9]+)}}}\\)"
+		"\\b\\([0-9]+\\)[[:space:]\u00A0\u2010\u2011\u2012\u2013-]*\\({{{frac([0-9]+,[0-9]+)}}}\\)"
 		nil t)
-          (replace-match "\\1\\2")))
+          (unless (cpj/org-in-link-p (match-beginning 0))
+            (replace-match "\\1\\2"))))
 
       (message "%d fraction%s replaced"
                count
@@ -1935,7 +1991,7 @@ Report the number of fractions replaced."
 ;; Org agenda source.
 ;;
 ;; Calendar integration is provided by `maccalfw'.
-(message "→ Configuring calendar dashboards.")
+(message "→ calendar dashboards.")
 
 (defvar cpj/org-agenda-file
   (expand-file-name "daily.org" org-directory)
@@ -2090,7 +2146,7 @@ Report the number of fractions replaced."
 
 
 ;;; spell checking
-(message "→ Configuring spellchecker.")
+(message "→ spellchecker.")
 (keymap-global-set "<f7>" 'my/ispell-buffer)
 
 (use-package jinx
@@ -2119,7 +2175,7 @@ Report the number of fractions replaced."
 	(jinx-correct-all)))))
 
 ;;; print
-(message "→ Configuring print engine.")
+(message "→ print engine.")
 (define-key global-map [menu-bar file print] nil)
 
 (use-package print-text-latex
@@ -2137,7 +2193,7 @@ Report the number of fractions replaced."
 
 
 ;;; Configure specific machines
-(message "→ Configuring specific machines.")
+(message "→ specific machines.")
 (when *natasha*
   (setopt browse-url-secondary-browser-function 'browse-url-generic
 	  browse-url-generic-program "open"))
@@ -2345,7 +2401,7 @@ Report the number of fractions replaced."
   :commands (zmachine
              zmachine-list-games
              zmachine-update-catalogue)
-  :bind (("C-c g" . zmachine-list-games)
+  :bind (("C-c p" . zmachine-list-games)
 	 :map zmachine-list-mode-map
 	 ("l" . hl-line-mode))
   :custom
@@ -2360,7 +2416,7 @@ Report the number of fractions replaced."
 
 
 ;;; sundry
-(message "→ Configuring sundry.")
+(message "→ sundry.")
 (load "misc-functions" nil 'nomessage)
 (load "scripts" 'noerror 'nomessage)
 
@@ -2427,7 +2483,7 @@ Report the number of fractions replaced."
 
 
 ;;; UX
-(message "→ Configuring UX.")
+(message "→ UX.")
 
 ;;; arrow keys (Darwin)
 ;; <home>  is fn-left	<end>  is fn-right
@@ -2499,7 +2555,7 @@ Report the number of fractions replaced."
 
 
 ;;; alternate keys
-(message "→ Configuring alternate keys.")
+(message "→ alternate keys.")
 
 (keymap-global-set "C-s" 'isearch-forward-regexp)
 (keymap-global-set "C-r" 'isearch-backward-regexp)
@@ -2575,7 +2631,6 @@ Report the number of fractions replaced."
 (which-key-alias "C-c d" "dates")
 (which-key-alias "C-c d SPC" "current date/time")
 
-(keymap-global-set "C-c e"	'elpher) ; gopher / gemini
 (keymap-global-set "C-c i"	'my/init)
 
 (keymap-global-set "C-c m"	'menu-bar-read-mail)
@@ -2728,4 +2783,4 @@ Report the number of fractions replaced."
 ; LocalWords:  funcall ecompleterc nntp vspace parskip perl cb img
 ; LocalWords:  abbrev bullwinkle natasha Inconsolata multimarkdown
 ; LocalWords:  usepackage paperwidth paperheight setmainfont fontsize
-; LocalWords:  parindent
+; LocalWords:  parindent mailto SteelBlue SeaGreen elisp
