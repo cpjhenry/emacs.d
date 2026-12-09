@@ -266,8 +266,6 @@
   :demand t
   :bind
   ("A-m" . match-paren)
-  :hook
-  (find-file . large-find-file-hook)
   :config
   (dolist (key '("<home>" "s-<left>" "C-a"))
     (when (key-binding (kbd key))
@@ -2438,14 +2436,15 @@ Preserve Org links and report the number of fractions replaced."
 
 ;; https://jonathanabennett.github.io/blog/2019/05/29/writing-academic-papers-with-org-mode/
 (use-package pdf-tools
-  :if	*mac*
-  :custom (pdf-annot-activate-created-annotations t)
+  :if *mac*
+  :custom
+  (pdf-annot-activate-created-annotations t)
   (pdf-view-display-size 'fit-width)
-  :bind ( :map pdf-view-mode-map
-	("C-s" . isearch-forward)
-	("h" . pdf-annot-activate-created-annotations)
-	("t" . pdf-annot-add-text-annotation)
-	("D" . pdf-annot-delete))
+  :bind (:map pdf-view-mode-map
+         ("C-s" . isearch-forward)
+         ("h" . pdf-annot-activate-created-annotations)
+         ("t" . pdf-annot-add-text-annotation)
+         ("D" . pdf-annot-delete))
   :magic ("%PDF" . pdf-view-mode)
   :config (pdf-tools-install :no-query))
 

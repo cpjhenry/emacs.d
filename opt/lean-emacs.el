@@ -78,17 +78,16 @@ Otherwise, call `backward-kill-word'."
   (indent-according-to-mode))
 
 (defun fast-file-view-mode ()
-  "Make the buffer read-only and disable font-lock and other bells and
-whistles for faster viewing."
+  "Reduce overhead when viewing large text files."
   (interactive)
-  (setq buffer-read-only t)
+  (font-lock-mode -1)
   (buffer-disable-undo)
-  (fundamental-mode)
-  (font-lock-mode -1))
+  (setq buffer-read-only t))
 
 (defun large-find-file-hook ()
-  "If a file is over a given size, make the buffer read only."
-  (when (> (buffer-size) (* 1024 1024))
+  "Use fast file viewing for text and source files over 1 MiB."
+  (when (and (> (buffer-size) (* 1024 1024))
+             (derived-mode-p 'text-mode 'prog-mode))
     (fast-file-view-mode)))
 
 (provide 'lean-emacs)
