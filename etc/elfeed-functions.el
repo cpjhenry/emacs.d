@@ -61,6 +61,16 @@
      (goto-char (point-max))
      (recenter -1))))
 
+;; Fix /. articles
+(defun cpj/inside-quotation-p (start end)
+  "Return non-nil if END falls within a double quotation from START."
+  (save-excursion
+    (goto-char start)
+    (let ((count 0))
+      (while (search-forward "\"" end t)
+        (setq count (1+ count)))
+      (= (% count 2) 1))))
+
 (defun cpj/elfeed-chunk-slashdot ()
   "Break and reflow excessively long Slashdot paragraphs."
   (interactive)
@@ -99,7 +109,13 @@
                   (while (> (- end start) threshold)
                     (goto-char (+ start threshold))
                     (forward-sentence)
-                    (if (< (point) end)
+
+		    ;; Avoid breaking paragraphs inside quotations.
+		    (while (and (< (point) end)
+				(cpj/inside-quotation-p start (point)))
+		      (forward-sentence))
+
+		    (if (< (point) end)
                         (progn
                           (skip-chars-forward " \t\n" end)
                           (if (< (point) end)

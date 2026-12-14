@@ -1283,6 +1283,20 @@
   :bind (:map text-mode-map
               ("C-c x n" . normalize-text-dwim)))
 
+(use-package number-lines ; usr/
+  :ensure nil
+  :commands unnumber-lines-dwim
+  :bind ("C-c x #" . number-lines-dwim))
+
+(use-package replace-garbage-chars ; usr/
+  :ensure nil
+  :commands
+  (replace-garbage-chars-in-string
+   normalize-ascii-chars-in-string)
+  :bind
+  (("C-c x g" . replace-garbage-chars)
+   ("C-c x a" . normalize-ascii-chars)))
+
 (use-package unfill
   :bind (("M-q" . unfill-toggle)))
 
@@ -1468,8 +1482,6 @@
 
 ;; Text utilities
 (load "text-functions" nil 'nomessage)
-(require 'number-lines)
-(require 'replace-garbage-chars)
 
 
 ;;; Org-mode
@@ -2352,7 +2364,6 @@ Preserve Org links and report the number of fractions replaced."
     . cpj/elfeed-show-scroll-down-half-or-prev))
   :hook
   (elfeed-search-update . cpj/elfeed-search-goto-top)
-  (elfeed-search-update . replace-garbage-chars)
   (elfeed-show-update . cpj/elfeed-chunk-slashdot)
   (elfeed-show-update . my/truncate-lines)
   (elfeed-show-update . my/text-scale-increase)
@@ -2367,7 +2378,17 @@ Preserve Org links and report the number of fractions replaced."
    "Directory Servers")
   :config
   (require 'elfeed-functions)
-  (load "rc/feeds" 'noerror 'nomessage))
+  (load "rc/feeds" 'noerror 'nomessage)
+
+  ;; Repair titles before column formatting.
+  (defun cpj/elfeed-repair-title (title)
+    "Repair malformed characters in an Elfeed TITLE."
+    (if (stringp title)
+	(replace-garbage-chars-in-string title)
+      title))
+
+  (advice-add 'elfeed-meta--title :filter-return
+              #'cpj/elfeed-repair-title))
 
 (use-package elfeed-daily
   :ensure nil
@@ -2659,9 +2680,7 @@ Preserve Org links and report the number of fractions replaced."
 (keymap-global-set "C-c m"	'menu-bar-read-mail)
 (which-key-alias "C-c m" "read-mail")
 
-(keymap-global-set "C-c x #"	'number-lines-dwim)
 (keymap-global-set "C-c x b"	'flush-blank-lines)
-(keymap-global-set "C-c x g"	'replace-garbage-chars)
 (which-key-alias "C-c x" "text")
 
 (keymap-global-set "C-c z"	'my/agenda)

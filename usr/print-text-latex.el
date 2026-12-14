@@ -32,6 +32,7 @@
 ;;; Code:
 (require 'cl-lib)
 (require 'subr-x)
+(require 'cal-iso)
 
 (defgroup print-text-latex nil
   "Render plain text PDFs through LaTeX."
@@ -105,7 +106,7 @@ that file directly."
      :leading "14pt"
      :parskip "0.6em"
      :pagestyle "empty"
-     :title "Weekly Agenda"
+     :title print-text-latex--agenda-title
      :day-spacing "0.8em"
      :preserve-whitespace t))
   "Profiles for LaTeX text rendering.")
@@ -214,6 +215,15 @@ that file directly."
 		       (format "\\hspace*{%.1fem}" (* 0.6 (length spaces))))
 		     s t t)
 		  s))))
+
+	;; Use Inconsolata for box-drawing characters.
+	(setq escaped
+	      (replace-regexp-in-string
+	       "[\u2500-\u257F]+"
+	       (lambda (glyphs)
+		 (concat "{\\symbolfont " glyphs "}"))
+	       escaped t t))
+
         (push
          (if (and (print-text-latex--bold-at-p position text)
                   (not (string-empty-p raw)))
@@ -292,6 +302,24 @@ properties."
        "\\\\")
      text t t)))
 
+(defun print-text-latex--agenda-title ()
+  "Return a title reflecting the displayed Org agenda week."
+  (save-excursion
+    (goto-char (point-min))
+    (let (day)
+      (while (and (not day) (not (eobp)))
+        (setq day (get-text-property (point) 'day))
+        (unless day
+          (goto-char
+           (next-single-property-change
+            (point) 'day nil (point-max)))))
+      (if day
+          (let ((iso (calendar-iso-from-absolute day)))
+            (format "Weekly Agenda — %d/W%02d"
+                    (nth 2 iso)
+                    (car iso)))
+        "Weekly Agenda"))))
+
 (defun print-text-latex--document (body profile)
   "Return complete LaTeX document for BODY using PROFILE."
   (let ((geometry-options
@@ -321,6 +349,7 @@ properties."
 ]{geometry}
 \\usepackage{fontspec}
 \\setmainfont{%s}
+\\newfontfamily\\symbolfont{Inconsolata}
 \\pagestyle{%s}
 
 \\usepackage[none]{hyphenat}
@@ -346,11 +375,14 @@ properties."
             (plist-get profile :font-size)
             (plist-get profile :leading)
 	    (if-let ((title (plist-get profile :title)))
-		(format
-		 "\\noindent{\\Large\\bfseries %s}\\par
+		(let ((title (if (functionp title)
+				 (funcall title)
+			       title)))
+		  (format
+		   "\\noindent{\\Large\\bfseries %s}\\par
 \\noindent\\rule{\\linewidth}{0.4pt}\\par
 \\vspace{0.5em}\n"
-		 (print-text-latex--escape title))
+		   (print-text-latex--escape title)))
 	      "")
 	    body)))
 
@@ -431,11 +463,7 @@ translate existing fontification into LaTeX."
              dest-dir))
            ;; Preserve `face', `font-lock-face', and other text
            ;; properties for interpretation by the body renderer.
-           (text
-	    (replace-regexp-in-string
-	     "┄┄┄┄┄" ""
-	     (buffer-substring beg end)
-	     nil 'literal))
+           (text (buffer-substring beg end))
            (body
             (print-text-latex--body text))
            (doc
@@ -502,15 +530,23 @@ With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
     (print-text-latex toggle-save-output)))
 
 (defun print-text-agenda (&optional toggle-save-output)
-  "Render the current Org agenda as an A5 PDF.
+  "Print the selected agenda week as an A5 PDF.
 
-With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
-`print-text-latex-save-output' for this invocation."
+Temporarily switch to weekly view when necessary,
+restoring the original agenda span afterwards."
   (interactive "P")
   (unless (derived-mode-p 'org-agenda-mode)
     (user-error "Not an Org agenda buffer"))
-  (let ((print-text-latex-profile 'agenda-a5))
-    (print-text-latex toggle-save-output)))
+  (let* ((print-text-latex-profile 'agenda-a5)
+         (span (nth 2 (get-text-property
+                       (point) 'org-last-args))))
+    (if (eq span 'week)
+        (print-text-latex toggle-save-output)
+      (unwind-protect
+          (progn
+            (org-agenda-week-view)
+            (print-text-latex toggle-save-output))
+        (org-agenda-change-time-span span)))))
 
 (provide 'print-text-latex)
 

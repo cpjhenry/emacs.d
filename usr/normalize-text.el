@@ -164,31 +164,45 @@ Opening and closing backtick runs must have the same length."
    regions))
 
 (defun normalize-text--replace (regexp replacement regions)
-  "Replace REGEXP with REPLACEMENT outside protected REGIONS."
-  (goto-char (point-min))
-  (while (re-search-forward regexp nil t)
-    (unless (normalize-text--protected-p
-             (match-beginning 0)
-             (match-end 0)
-             regions)
-      (replace-match replacement t t))))
+  "Replace REGEXP with REPLACEMENT outside protected REGIONS.
+Return the number of replacements made."
+  (let ((count 0))
+    (goto-char (point-min))
+    (while (re-search-forward regexp nil t)
+      (unless (normalize-text--protected-p
+               (match-beginning 0)
+               (match-end 0)
+               regions)
+        (replace-match replacement t t)
+        (setq count (1+ count))))
+    count))
 
 (defun normalize-text--prose (regions)
-  "Normalize prose outside protected REGIONS."
-  ;; Remove leading and trailing whitespace.
-  (normalize-text--replace "^[ \t]+" "" regions)
-  (normalize-text--replace "[ \t]+$" "" regions)
+  "Normalize prose outside protected REGIONS.
+Return the total number of replacements made."
+  (let ((count 0))
 
-  ;; Normalize Markdown-style bullets in non-Org text buffers.
-  (when (and (derived-mode-p 'text-mode)
-             (not (derived-mode-p 'org-mode)))
-    (normalize-text--replace "^\\* " "- " regions))
+    ;; Remove leading and trailing whitespace.
+    (cl-incf count
+             (normalize-text--replace "^[ \t]+" "" regions))
+    (cl-incf count
+             (normalize-text--replace "[ \t]+$" "" regions))
 
-  ;; Collapse runs of literal spaces, preserving internal tabs.
-  (normalize-text--replace "  +" " " regions)
+    ;; Normalize Markdown-style bullets in non-Org text buffers.
+    (when (and (derived-mode-p 'text-mode)
+               (not (derived-mode-p 'org-mode)))
+      (cl-incf count
+               (normalize-text--replace "^\\* " "- " regions)))
 
-  ;; Collapse excessive blank lines, preserving paragraph breaks.
-  (normalize-text--replace "\n\\{3,\\}" "\n\n" regions))
+    ;; Collapse runs of literal spaces, preserving internal tabs.
+    (cl-incf count
+             (normalize-text--replace "  +" " " regions))
+
+    ;; Collapse excessive blank lines, preserving paragraph breaks.
+    (cl-incf count
+             (normalize-text--replace "\n\\{3,\\}" "\n\n" regions))
+
+    count))
 
 (defun normalize-text-dwim (beg end)
   "Normalize text in region, or whole buffer if no region.
@@ -197,31 +211,49 @@ Remove leading and trailing whitespace, collapse runs of literal
 spaces, and reduce excessive blank lines.
 
 Preserve internal tabs and intentional formatting in protected
-Org structures, fenced code blocks, and inline code."
+Org structures, fenced code blocks, and inline code.
+
+With a prefix argument, suppress the interactive message.
+
+Return the number of replacements made."
   (interactive
    (if (use-region-p)
        (list (region-beginning) (region-end))
      (list (point-min) (point-max))))
+
   (unless (or (derived-mode-p 'text-mode)
               (eq major-mode 'fundamental-mode))
     (user-error "Not a text or Fundamental mode buffer"))
-  (save-excursion
-    (save-restriction
-      (let ((regions
-             (mapcar
-              (lambda (region)
-                (cons (copy-marker (car region) t)
-                      (copy-marker (cdr region))))
-              (normalize-text--protected-regions))))
-        (unwind-protect
-            (progn
-              (narrow-to-region beg end)
-              (atomic-change-group
-                (normalize-text--prose regions)))
-          ;; Release temporary markers.
-          (dolist (region regions)
-            (set-marker (car region) nil)
-            (set-marker (cdr region) nil)))))))
+
+  (let ((count 0))
+    (save-excursion
+      (save-restriction
+        (let ((regions
+               (mapcar
+                (lambda (region)
+                  (cons (copy-marker (car region) t)
+                        (copy-marker (cdr region))))
+                (normalize-text--protected-regions))))
+          (unwind-protect
+              (progn
+                (narrow-to-region beg end)
+                (atomic-change-group
+                  (setq count
+                        (normalize-text--prose regions))))
+            ;; Release temporary markers.
+            (dolist (region regions)
+              (set-marker (car region) nil)
+              (set-marker (cdr region) nil))))))
+
+    (when (and (called-interactively-p 'interactive)
+               (not current-prefix-arg))
+      (message
+       (if (zerop count)
+           "Text already normalized."
+         (format "Text normalized. %d replacement%s made."
+                 count
+                 (if (= count 1) "" "s")))))
+    count))
 
 (provide 'normalize-text)
 
