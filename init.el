@@ -1121,16 +1121,16 @@
 
   (keymap-set elpher-mode-map "N" #'cpj/elpher-capture))
 
-(use-package gemfeed
+(use-package downlink
   :ensure nil
-  :commands (gemfeed gemfeed-scan
-             gemfeed-subscribe-current
-             gemfeed-subscribe-link)
-  :bind (("C-c g" . gemfeed)
+  :commands (downlink downlink-scan
+             downlink-subscribe-current
+             downlink-subscribe-link)
+  :bind (("C-c g" . downlink)
 	 :map elpher-mode-map
-              ("+" . gemfeed-subscribe-link)
-              ("=" . gemfeed-subscribe-current)
-              ("G" . gemfeed)))
+              ("+" . downlink-subscribe-link)
+              ("=" . downlink-subscribe-current)
+              ("G" . downlink)))
 
 (use-package eww
   :ensure nil
@@ -1251,7 +1251,8 @@
   (defalias 'show-paren-local-mode 'show-paren-mode))
 
 (use-package smart-tab
-  :config (global-smart-tab-mode))
+  :config
+  (global-smart-tab-mode 1))
 
 (add-hook 'text-mode-hook
           (lambda ()
@@ -1423,7 +1424,7 @@
   :mode	(("README\\.md\\'" . gfm-mode)
 	 ("\\.md\\'" . markdown-mode)
 	 ("\\.markdown\\'" . markdown-mode)
-	 ("\\.gmi\\'" . markdown-mode)
+	 ;("\\.gmi\\'" . markdown-mode)
 	 ("\\.ronn\\'" . markdown-mode))
   :commands (markdown-mode
 	     gfm-mode
@@ -1440,8 +1441,29 @@
   (keymap-unset markdown-mode-map "C-c"))
 
 ;; Gemtext
-(use-package kaun ; etc/
+(use-package cpj-gemtext
   :ensure nil
+  :mode ("\\.\\(gmi\\|gemini\\)\\'" . cpj/gemtext-mode))
+
+(use-package kaun ; usr/
+  :ensure nil
+  :custom
+  (kaun-gemini-destination "overcat:/srv/gemini/")
+  (kaun-gemini-url "gemini://kaun.ca/")
+  (kaun-gemlog-directory "users/cpj/")
+  (kaun-gemlog-title "Flight Log")
+
+  (kaun-gopher-destination "circumlunar:/home/cpj/gopher/")
+  (kaun-gopher-host "zaibatsu.circumlunar.space")
+  (kaun-gopher-excludes '("/cgi-bin/"))
+  (kaun-gopher-selector "/~cpj/")
+  (kaun-mirror-start-date "20261130")
+
+  (kaun-gemini-delete t)
+  (kaun-gopher-delete t)
+
+  (kaun-author "cpj")
+  ;(kaun-salutation "Si vales, bene est; ego valeo.")
   :commands (kaun-publish kaun-new-entry))
 
 ;; Text utilities
@@ -2181,7 +2203,9 @@ Preserve Org links and report the number of fractions replaced."
   :custom
   (print-text-latex-save-output nil)
   :bind (("M-p SPC" . print-text-a5)
-         ("M-p c"   . print-text-card-3x5)))
+         ("M-p c"   . print-text-card-3x5)
+	 :map org-agenda-mode-map
+	 ("M-p a"   . print-text-agenda)))
 
 (use-package print-text-card
   :ensure nil
@@ -2782,4 +2806,4 @@ Preserve Org links and report the number of fractions replaced."
 ; LocalWords:  funcall ecompleterc nntp vspace parskip perl cb img
 ; LocalWords:  abbrev bullwinkle natasha Inconsolata multimarkdown
 ; LocalWords:  usepackage paperwidth paperheight setmainfont fontsize
-; LocalWords:  parindent mailto SteelBlue SeaGreen elisp
+; LocalWords:  parindent mailto SteelBlue SeaGreen elisp cgi gpl

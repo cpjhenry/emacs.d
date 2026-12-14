@@ -2,11 +2,13 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help zmachine
+.PHONY: help zmachine downlink kaun
 
 help:
 	@echo "Available deployment targets:"
 	@echo "  zmachine    Deploy Z-Machine"
+	@echo "  downlink    Prepare Downlink for publication"
+	@echo "  kaun        Prepare Kaun for publication"
 	@echo "  ind         Deploy ind-emacs (not yet configured)"
 	@echo
 	@echo "Usage: make <target>"
@@ -28,7 +30,21 @@ zmachine:
 	@cp -u "$(GAMES_DIR)/babel.ifiction" "$(ZMachine_DIR)/babel.ifiction"
 	@echo "Z-Machine deployment prepared in $(ZMachine_DIR)"
 
+# Downlink distribution
+downlink:
+	@mkdir -p "$(HOME)/Documents/gemini/code"
+	cp -p downlink.el "$(HOME)/Documents/gemini/code/"
+	@echo "Downlink ready for publication."
+
+# Kaun distribution
+kaun:
+	@mkdir -p "$(HOME)/Documents/gemini/code"
+	cp -p kaun.el "$(HOME)/Documents/gemini/code/"
+	@echo "Kaun ready for publication."
+
 # Future targets:
 # ind:
 # calendar-data:
 # local-holidays:
+
+# LocalWords:  Downlink ZMachine

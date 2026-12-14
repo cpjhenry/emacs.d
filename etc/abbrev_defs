@@ -36,7 +36,8 @@
 #+LATEX: \\noindent\\parindent=0pt\\parskip=.5\\baselineskip plus 2pt
 
 #+LATEX: \\end{abstract}" nil :count 0)
-    ("myheader" "#+INCLUDE: \"~/Documents/org/latexhdr.org\"" nil :count 6)
+    ("myheader" "#+INCLUDE: \"~/Documents/org/latexhdr.org\"
+#+STARTUP: showall" nil :count 0)
     ("mykeywords" ":KEYWORDS:
 #+DESCRIPTION:
 #+KEYWORDS:
@@ -45,6 +46,6 @@
 :END:" nil :count 0)
     ("mytitle" "#+TITLE: 
 #+AUTHOR: 
-#+DATE: " nil :count 5)
+#+DATE: " nil :count 6)
    ))
 

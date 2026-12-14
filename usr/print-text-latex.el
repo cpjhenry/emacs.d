@@ -30,6 +30,9 @@
 ;; rendering modes.
 
 ;;; Code:
+(require 'cl-lib)
+(require 'subr-x)
+
 (defgroup print-text-latex nil
   "Render plain text PDFs through LaTeX."
   :group 'printing)
@@ -87,8 +90,31 @@ that file directly."
      :font-size "13pt"
      :leading "15pt"
      :parskip "0.45em"
-     :pagestyle "empty"))
+     :pagestyle "empty")
+
+    (agenda-a5
+     :suffix "-agenda"
+     :paperwidth "148mm"
+     :paperheight "210mm"
+     :top "10mm"
+     :bottom "10mm"
+     :left "10mm"
+     :right "10mm"
+     :font "Courier Prime"
+     :font-size "11pt"
+     :leading "14pt"
+     :parskip "0.6em"
+     :pagestyle "empty"
+     :title "Weekly Agenda"
+     :day-spacing "0.8em"
+     :preserve-whitespace t))
   "Profiles for LaTeX text rendering.")
+
+(defvar print-text-latex-preserve-whitespace nil
+  "When non-nil, preserve horizontal spaces in printed text.")
+
+(defvar print-text-latex-day-spacing nil
+  "Additional vertical spacing before agenda day headings.")
 
 (defun print-text-latex--profile (profile)
   "Return plist for PROFILE."
@@ -180,7 +206,14 @@ that file directly."
              (raw
               (substring-no-properties text position next))
              (escaped
-              (print-text-latex--escape raw)))
+	      (let ((s (print-text-latex--escape raw)))
+		(if print-text-latex-preserve-whitespace
+		    (replace-regexp-in-string
+		     " +"
+		     (lambda (spaces)
+		       (format "\\hspace*{%.1fem}" (* 0.6 (length spaces))))
+		     s t t)
+		  s))))
         (push
          (if (and (print-text-latex--bold-at-p position text)
                   (not (string-empty-p raw)))
@@ -241,6 +274,18 @@ properties."
              "\\noindent\\rule{\\linewidth}{0.4pt}")
            text t t))
 
+    ;; Add vertical spacing before subsequent agenda day headings.
+    (when print-text-latex-day-spacing
+      (setq text
+            (replace-regexp-in-string
+             (concat (regexp-quote hard-break)
+                     "\n\\\\textbf{"
+                     "\\(?:Monday\\|Tuesday\\|Wednesday\\|Thursday\\|Friday\\|Saturday\\|Sunday\\)\\b")
+             (lambda (match)
+               (concat "\\\\" "[" print-text-latex-day-spacing "]"
+                       (substring match (length hard-break))))
+             text t t)))
+
     (replace-regexp-in-string
      hard-break
      (lambda (_)
@@ -291,6 +336,7 @@ properties."
 \\begin{document}
 \\fontsize{%s}{%s}\\selectfont
 %s
+%s
 \\end{document}
 "
             geometry-options
@@ -299,7 +345,14 @@ properties."
             (plist-get profile :parskip)
             (plist-get profile :font-size)
             (plist-get profile :leading)
-            body)))
+	    (if-let ((title (plist-get profile :title)))
+		(format
+		 "\\noindent{\\Large\\bfseries %s}\\par
+\\noindent\\rule{\\linewidth}{0.4pt}\\par
+\\vspace{0.5em}\n"
+		 (print-text-latex--escape title))
+	      "")
+	    body)))
 
 (defun print-text-latex (&optional toggle-save-output)
   "Render buffer or region as a PDF using LaTeX.
@@ -315,6 +368,10 @@ translate existing fontification into LaTeX."
   (interactive "P")
   (let* ((profile
           (print-text-latex--profile print-text-latex-profile))
+	 (print-text-latex-preserve-whitespace
+	  (plist-get profile :preserve-whitespace))
+	 (print-text-latex-day-spacing
+	  (plist-get profile :day-spacing))
          (engine
           (executable-find print-text-latex-engine))
          (open
@@ -442,6 +499,17 @@ With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
 `print-text-latex-save-output' for this invocation."
   (interactive "P")
   (let ((print-text-latex-profile 'card-3x5))
+    (print-text-latex toggle-save-output)))
+
+(defun print-text-agenda (&optional toggle-save-output)
+  "Render the current Org agenda as an A5 PDF.
+
+With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
+`print-text-latex-save-output' for this invocation."
+  (interactive "P")
+  (unless (derived-mode-p 'org-agenda-mode)
+    (user-error "Not an Org agenda buffer"))
+  (let ((print-text-latex-profile 'agenda-a5))
     (print-text-latex toggle-save-output)))
 
 (provide 'print-text-latex)

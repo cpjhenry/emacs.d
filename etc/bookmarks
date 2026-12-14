@@ -2,10 +2,18 @@
 ;;; This format is meant to be slightly human-readable;
 ;;; nevertheless, you probably don't want to edit it.
 ;;; -*- End Of Bookmark File Format Version Stamp -*-
-(("Standard Ebooks: Public Domain Novels, Poetry, & Non-Fiction"
-  (position . 9596)
-  (location . "gemini://zaibatsu.circumlunar.space/~sloum/collections/se.gmi")
+(("gemini://zaibatsu.circumlunar.space/"
+  (position . 1163)
+  (location . "gemini://zaibatsu.circumlunar.space/")
   (handler . elpher-bookmark-jump))
+("gopher://dome.circumlunar.space/1"
+ (position . 1)
+ (location . "gopher://dome.circumlunar.space/1")
+ (handler . elpher-bookmark-jump))
+("Standard Ebooks: Public Domain Novels, Poetry, & Non-Fiction"
+ (position . 9596)
+ (location . "gemini://zaibatsu.circumlunar.space/~sloum/collections/se.gmi")
+ (handler . elpher-bookmark-jump))
 ("org-refile-last-stored"
  (filename . "~/Documents/org/Emacs nix and Homebrew.org")
  (front-context-string . "** [[elfeed:plan")

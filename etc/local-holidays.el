@@ -1,7 +1,7 @@
 ;;; local-holidays.el --- Local holiday selections and calendar settings -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Personal holiday lists, display preferences and configuration.
+;; Personal holiday lists, display preferences, and configuration.
 ;; Reusable holiday calculations live in `calendar-holiday-extras.el'.
 ;;
 ;; Guard against non-visible holidays returning nil in calendar windows.
@@ -256,8 +256,8 @@ and related calendar references."
     '((solar-equinoxes-only))
     (remove '(solar-equinoxes-solstices)
             (eval (car (get 'holiday-solar-holidays 'standard-value))))
-    '(
-      ;; Traditional Midsummer observance
+
+    '(;; Traditional Midsummer observance
       (holiday-fixed 6 23 "Midsummer's Eve")
       (holiday-fixed 6 24 "Midsummer")
 
