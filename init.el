@@ -2019,10 +2019,15 @@ Preserve Org links and report the number of fractions replaced."
 ;;; org-agenda
 
 ;; Calendar data from macOS Calendar is projected into
-;; calendar-data.org, which is read by `org-agenda' as an ordinary
-;; Org agenda source.
+;; calendar-data.org by `maccalfw'.
 ;;
-;; Calendar integration is provided by `maccalfw'.
+;; Corporate Exchange calendar data is projected into
+;; work-calendar.org by an Apple Shortcut on Squirrel (iPad)
+;; and synchronized via iCloud Drive.
+;;
+;; Both generated files are read by `org-agenda' as ordinary
+;; Org agenda sources. Neither should be edited manually.
+
 (message "→ calendar dashboards.")
 
 (defvar cpj/org-agenda-file
@@ -2033,9 +2038,73 @@ Preserve Org links and report the number of fractions replaced."
   (expand-file-name "calendar-data.org" org-directory)
   "Generated Org file containing macOS Calendar data.")
 
+(defvar cpj/work-calendar-file
+  (expand-file-name "work-calendar.org" org-directory)
+  "Generated Org file containing corporate Exchange calendar data.")
+
 (setopt org-agenda-files
         (list cpj/org-agenda-file
-              cpj/calendar-data-file))
+              cpj/calendar-data-file
+              cpj/work-calendar-file))
+
+;; Corporate calendar integration
+;;
+;; The corporate Exchange calendar is available through the
+;; native Calendar application on Squirrel (iPad).
+;;
+;; An Apple Shortcut, "Work Calendar Export", extracts upcoming
+;; appointments over a rolling 30-day period and generates an
+;; Org-formatted file, work-calendar.org, in the shared iCloud
+;; Documents/org directory.
+;;
+;; The Shortcut is invoked by scheduled personal automations
+;; on Squirrel. Each successful export replaces the previous
+;; file, thereby accommodating cancellations and amendments.
+;;
+;; Exchange remains the authoritative source. The generated
+;; file is a disposable, read-only representation intended
+;; solely for personal time and commitment management.
+;;
+;; Event titles are normalized and truncated to 46 columns
+;; for agenda presentation and printing. The underlying
+;; exported titles remain unaltered.
+;;
+;; Should information-handling requirements dictate, the
+;; Shortcut can substitute the generic title "Work Appointment"
+;; for actual event titles, preserving availability information
+;; without disclosing meeting subjects.
+;;
+;; No Exchange authentication, Azure registration, or Microsoft
+;; software is required on the Mac.
+;;
+;; Implemented 2026-12-15.
+;;
+;; The freshness of corporate calendar information depends on
+;; successful Shortcut execution and iCloud synchronization.
+;; Consult the file modification time if appointments appear
+;; to be stale.
+
+(defcustom cpj/work-calendar-title-width 46
+  "Maximum display width of corporate calendar titles."
+  :type 'integer
+  :group 'org-agenda)
+
+(defun cpj/org-agenda-truncate-work-title (args)
+  "Normalize and truncate corporate calendar titles for agenda display."
+  (when (and buffer-file-name
+             (equal (expand-file-name buffer-file-name)
+                    (expand-file-name cpj/work-calendar-file)))
+    (setf (nth 1 args)
+          (truncate-string-to-width
+           (replace-regexp-in-string
+            "\\`Following:[ \t]*" "" (nth 1 args))
+           cpj/work-calendar-title-width
+           nil nil "…")))
+  args)
+
+(with-eval-after-load 'org-agenda
+  (advice-add 'org-agenda-format-item :filter-args
+              #'cpj/org-agenda-truncate-work-title))
 
 (use-package org-agenda
   :ensure nil
