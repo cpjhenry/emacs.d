@@ -46,6 +46,13 @@ that file directly."
   :type 'boolean
   :group 'print-text-latex)
 
+(defcustom print-text-agenda-workweek-only nil
+  "When non-nil, print only Monday through Friday.
+Otherwise, print the full Monday through Sunday agenda week.
+This setting affects printed output only."
+  :type 'boolean
+  :group 'print-text-latex)
+
 (defcustom print-text-latex-destination-directory "~/Downloads/"
   "Directory used when `print-text-latex-save-output' is non-nil."
   :type 'directory
@@ -349,7 +356,7 @@ properties."
 ]{geometry}
 \\usepackage{fontspec}
 \\setmainfont{%s}
-\\newfontfamily\\symbolfont{Inconsolata}
+\\newfontfamily\\symbolfont[Scale=1.2]{Inconsolata}
 \\pagestyle{%s}
 
 \\usepackage[none]{hyphenat}
@@ -374,7 +381,7 @@ properties."
             (plist-get profile :parskip)
             (plist-get profile :font-size)
             (plist-get profile :leading)
-	    (if-let ((title (plist-get profile :title)))
+	    (if-let* ((title (plist-get profile :title)))
 		(let ((title (if (functionp title)
 				 (funcall title)
 			       title)))
@@ -386,7 +393,7 @@ properties."
 	      "")
 	    body)))
 
-(defun print-text-latex (&optional toggle-save-output)
+(defun print-text-latex (&optional toggle-save-output source-name)
   "Render buffer or region as a PDF using LaTeX.
 
 Normally obey `print-text-latex-save-output' and
@@ -396,7 +403,10 @@ With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
 `print-text-latex-save-output' for this invocation.
 
 Preserve text properties so that `print-text-latex--body' can
-translate existing fontification into LaTeX."
+translate existing fontification into LaTeX.
+
+When SOURCE-NAME is supplied, use it as the base name of the
+generated files instead of deriving it from the current buffer."
   (interactive "P")
   (let* ((profile
           (print-text-latex--profile print-text-latex-profile))
@@ -436,9 +446,10 @@ translate existing fontification into LaTeX."
     (font-lock-ensure beg end)
 
     (let* ((source-name
-            (file-name-base
-             (or (buffer-file-name)
-                 (buffer-name))))
+            (or source-name
+		(file-name-base
+		 (or (buffer-file-name)
+                     (buffer-name)))))
            (suffix
             (plist-get profile :suffix))
            (workdir
@@ -529,24 +540,82 @@ With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
   (let ((print-text-latex-profile 'card-3x5))
     (print-text-latex toggle-save-output)))
 
+(defun print-text-latex--agenda-week-text ()
+  "Extract the selected ISO week from the current agenda.
+
+Respect `print-text-agenda-workweek-only' and preserve text
+properties for subsequent LaTeX rendering.
+
+Do not regenerate or modify the agenda buffer."
+  (let ((origin (point))
+        headings
+        selected-day)
+
+    ;; Collect dated headings and identify the day at point.
+    (save-excursion
+      (goto-char (point-min))
+      (while (not (eobp))
+        (when (get-text-property (point) 'org-agenda-date-header)
+          (let ((day (get-text-property (point) 'day)))
+            (when (integerp day)
+              (push (cons day (point)) headings)
+              (when (<= (point) origin)
+                (setq selected-day day)))))
+        (forward-line 1)))
+
+    (setq headings (nreverse headings))
+
+    (unless headings
+      (user-error "No dated agenda headings found"))
+
+    (let* ((day (or selected-day (caar headings)))
+           (weekday
+            (calendar-day-of-week
+             (calendar-gregorian-from-absolute day)))
+           (monday
+            (- day (mod (1- weekday) 7)))
+           (limit
+            (+ monday
+               (if print-text-agenda-workweek-only 5 7)))
+           (beg
+            (cdr
+             (cl-find-if
+              (lambda (heading)
+                (<= monday (car heading) (1- limit)))
+              headings)))
+           (end
+            (cdr
+             (cl-find-if
+              (lambda (heading)
+                (>= (car heading) limit))
+              headings))))
+
+      (unless beg
+        (user-error "No displayed dates in the selected week"))
+
+      (buffer-substring beg (or end (point-max))))))
+
 (defun print-text-agenda (&optional toggle-save-output)
   "Print the selected agenda week as an A5 PDF.
 
-Temporarily switch to weekly view when necessary,
-restoring the original agenda span afterwards."
+Respect `print-text-agenda-workweek-only'.
+
+With prefix arg TOGGLE-SAVE-OUTPUT, temporarily invert
+`print-text-latex-save-output' for this invocation.
+
+Render from a temporary copy without disturbing Org Agenda."
   (interactive "P")
   (unless (derived-mode-p 'org-agenda-mode)
     (user-error "Not an Org agenda buffer"))
-  (let* ((print-text-latex-profile 'agenda-a5)
-         (span (nth 2 (get-text-property
-                       (point) 'org-last-args))))
-    (if (eq span 'week)
-        (print-text-latex toggle-save-output)
-      (unwind-protect
-          (progn
-            (org-agenda-week-view)
-            (print-text-latex toggle-save-output))
-        (org-agenda-change-time-span span)))))
+
+  (let ((print-text-latex-profile 'agenda-a5)
+        (source-name (file-name-base (buffer-name)))
+        (text (print-text-latex--agenda-week-text)))
+
+    ;; Never regenerate Org Agenda merely to print it.
+    (with-temp-buffer
+      (insert text)
+      (print-text-latex toggle-save-output source-name))))
 
 (provide 'print-text-latex)
 

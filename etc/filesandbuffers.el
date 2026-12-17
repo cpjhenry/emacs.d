@@ -275,6 +275,56 @@ definition to visit.  With a symbol at point, offer it as the default."
 	 (kill-modeline)))
 
 
+;; Elisp
+(defun indent-whole-buffer ()
+  "Indent the entire buffer without affecting point or mark."
+  (interactive)
+  (save-excursion
+    (save-restriction
+      (widen)
+      (indent-region (point-min) (point-max)))))
+
+;;; Emacs Lisp comment indentation
+
+;; Preserve local editorial conventions:
+;; - LocalWords declarations remain flush left.
+;; - Standalone single-semicolon comments indent as code.
+;; - Trailing comments retain standard alignment.
+;; - Multiple-semicolon comments retain standard Lisp indentation.
+
+(defun cpj/elisp-comment-indent ()
+  "Determine comment indentation according to local conventions."
+  (cond
+   ;; Standalone LocalWords declarations belong at column zero.
+   ((and (looking-at-p ";[ \t]*LocalWords:")
+         (save-excursion
+           (skip-chars-backward " \t")
+           (bolp)))
+    0)
+
+   ;; Indent standalone single-semicolon comments as code.
+   ((and (looking-at-p ";")
+         (not (looking-at-p ";;"))
+         (save-excursion
+           (skip-chars-backward " \t")
+           (bolp)))
+    (let ((indent (save-excursion
+                    (beginning-of-line)
+                    (calculate-lisp-indent))))
+      (cond
+       ((integerp indent) indent)
+       ((consp indent) (car indent))
+       (t (lisp-comment-indent)))))
+
+   ;; Otherwise, retain standard Lisp comment indentation.
+   (t (lisp-comment-indent))))
+
+(add-hook 'emacs-lisp-mode-hook
+          (lambda ()
+            (setq-local comment-indent-function
+                        #'cpj/elisp-comment-indent)))
+
+
 ;; misc. functions
 (defun set-window-width (n)
   "Set the selected window's width as `N'."

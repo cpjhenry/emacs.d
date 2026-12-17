@@ -32,13 +32,6 @@ BEG and END mark the limits of the region."
   (interactive)
   (insert (format-time-string "%-d %B %Y")))
 
-(defun indent-whole-buffer ()
-  "Indent the entire buffer without affecting point or mark."
-  (interactive)
-  (save-excursion
-    (save-restriction
-      (indent-region (point-min) (point-max)))))
-
 (defun kill-word-dwim (&optional arg)
   "Kill ARG words forward, including following horizontal whitespace."
   (interactive "p")

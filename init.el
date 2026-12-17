@@ -52,7 +52,8 @@
 (when (bound-and-true-p ns-emacs-plus-version)
   (message "→ Running `Emacs Plus %s'." ns-emacs-plus-version))
 (load "rc/me" 'noerror 'nomessage)
-(when (bound-and-true-p user-full-name)
+(when (and (bound-and-true-p user-full-name)
+           (not (string-empty-p user-full-name)))
   (message "Hello, %s." user-full-name))
 (eval-after-load "startup"
   '(fset 'display-startup-echo-area-message (lambda ())))
@@ -96,7 +97,7 @@
   (dolist (key '("s-C" "s-D" "s-d" "s-e" "s-F" "s-f" "s-g" "s-j" "s-L"
 		 "s-M" "s-m" "s-n" "s-p" "s-q" "s-t" "s-^" "s-&" "s-|"
 		 "s-;" "s-:" "s-'"))
-	  (keymap-global-unset key))
+    (keymap-global-unset key))
 
   ;; Disable suspend-frame
   (keymap-global-unset "C-z")
@@ -122,9 +123,9 @@
 
   ;; Emojis
   (easy-menu-add-item global-map '(menu-bar edit) ["Emoji & Symbols"
-	ns-do-show-character-palette
-	:help "Show macOS Character Palette."
-	:visible (eq window-system 'ns)])
+						   ns-do-show-character-palette
+						   :help "Show macOS Character Palette."
+						   :visible (eq window-system 'ns)])
 
   ;; Font
   (add-to-list 'default-frame-alist '(font . "Inconsolata 23")))
@@ -141,6 +142,7 @@
 
   (add-to-list 'default-frame-alist '(font . "Consolas 12"))
   (menu-bar-mode 1)
+  (toggle-frame-maximized)
   (message "→ Running on Windows."))
 
 ;;; Initialize package manager
@@ -153,7 +155,7 @@
 (unless package-archive-contents (package-refresh-contents))
 
 (unless (package-installed-p 'use-package)
-	(package-install 'use-package))
+  (package-install 'use-package))
 (use-package use-package
   :ensure nil
   :custom
@@ -393,8 +395,7 @@
   (shr-bullet "• ")
   (shr-indentation 2)	; Left-side margin
   (shr-width nil)	; Fold text for comfiness
-  (shr-max-width 94)	; Maximum width for web-derived pages (e.g. Elfeed);
-			; especially useful at increased text scale.
+  (shr-max-width 94)	; Maximum width for web-derived pages (e.g. Elfeed)
   :config
   ;; When images are inhibited, SHR normally substitutes alt text (and
   ;; sometimes other cruft) for <img> elements.  Suppress the elements
@@ -498,7 +499,6 @@
 (add-hook 'window-setup-hook #'delete-other-windows)
 
 ;; Scratch buffer
-
 (use-package autoscratch
   :custom
   (initial-major-mode 'autoscratch-mode)
@@ -516,7 +516,6 @@
         '(org-mode)))
 
 ;; Form-feed
-
 ;; The form-feed ASCII character, 0x0C, historically marked the end of a page.
 ;; It is still useful in code for dividing a file into logical pages.
 (use-package form-feed-st
@@ -602,27 +601,27 @@
 (if my/emacs-30-p (setopt project-mode-line t))
 
 (column-number-mode)
-;; (display-battery-mode)
-;; (display-time-mode)
+;(display-battery-mode)
+;(display-time-mode)
 
 
 ;;; IDO
 ;; https://www.emacswiki.org/emacs/InteractivelyDoThings
 ;; HACK · replace with `fido-mode' (cf. http://xahlee.info/emacs/emacs/emacs_fido_mode.html)
 (use-package ido
-	:ensure nil
-	:custom	(ido-save-directory-list-file (concat user-emacs-directory "var/ido.last"))
-		(ido-enable-flex-matching t)
-		(ido-show-dot-for-dired nil)
-	:bind (	("C-<tab>" . ido-switch-buffer)
-		("C-x C-d" . ido-dired)
-		:map ido-common-completion-map
-		("M-TAB" . ido-switch-to-completions))
-	:init	(ido-mode t)
-	:config
-	(define-key
-	 (cdr ido-minor-mode-map-entry)
-	 [remap write-file] nil)); C-x C-w remapping
+  :ensure nil
+  :custom	(ido-save-directory-list-file (concat user-emacs-directory "var/ido.last"))
+  (ido-enable-flex-matching t)
+  (ido-show-dot-for-dired nil)
+  :bind (("C-<tab>" . ido-switch-buffer)
+	 ("C-x C-d" . ido-dired)
+	 :map ido-common-completion-map
+	 ("M-TAB" . ido-switch-to-completions))
+  :init	(ido-mode t)
+  :config
+  (define-key
+   (cdr ido-minor-mode-map-entry)
+   [remap write-file] nil)); C-x C-w remapping
 
 (use-package ido-sort-mtime
   :config (ido-sort-mtime-mode 1))
@@ -648,7 +647,7 @@
    (concat dired-garbage-files-regexp
 	   "\\|\\.DS_Store\\|\\.old\\|\\.synctex\\.gz\\|\\.log\\|\\.tex"))
   :bind ( :map dired-mode-map
-          ;("q" . kill-dired-buffers)
+	  ;("q" . kill-dired-buffers)
 	  ("C-<home>" . dired-home)
 	  ("C-<end>" . dired-end)
 	  ("M-s-c" . cpj/dired-copy-file))
@@ -720,7 +719,7 @@
 (use-package ls-lisp
   :ensure nil
   :custom (ls-lisp-use-string-collate nil)
-          (ls-lisp-ignore-case t)
+  (ls-lisp-ignore-case t)
   :config (unless *w32* (setopt ls-lisp-use-insert-directory-program nil)))
 
 (use-package dired-narrow
@@ -811,9 +810,9 @@
           ("<return>" . my/ibuffer-visit-buffer))
   :init   (defalias 'list-buffers 'ibuffer) ; always use Ibuffer
   :config (add-hook 'ibuffer-mode-hook
-	    (lambda ()
-	      (ibuffer-switch-to-saved-filter-groups "home")
-	      (ibuffer-update nil t)))
+		    (lambda ()
+		      (ibuffer-switch-to-saved-filter-groups "home")
+		      (ibuffer-update nil t)))
   (require 'ibuf-ext)
   (add-to-list 'ibuffer-never-show-predicates "^\\*Messages\\*")
   (add-to-list 'ibuffer-never-show-predicates "^\\*Shell Command Output\\*")
@@ -835,16 +834,16 @@
 
 (defvar remote-tramp-bg "linen")
 (defun checker-tramp-file-hook () "File."
-	(when (file-remote-p buffer-file-name)
-	(face-remap-add-relative 'default :background remote-tramp-bg)))
+       (when (file-remote-p buffer-file-name)
+	 (face-remap-add-relative 'default :background remote-tramp-bg)))
 (add-hook 'find-file-hook 'checker-tramp-file-hook)
 (defun checker-tramp-dired-hook () "Directory."
-	(when (file-remote-p dired-directory)
-	(face-remap-add-relative 'default :background remote-tramp-bg)))
+       (when (file-remote-p dired-directory)
+	 (face-remap-add-relative 'default :background remote-tramp-bg)))
 (add-hook 'dired-after-readin-hook 'checker-tramp-dired-hook)
 (defun checker-tramp-shell-hook () "Shell."
-	(when (file-remote-p default-directory)
-	(face-remap-add-relative 'default :background remote-tramp-bg)))
+       (when (file-remote-p default-directory)
+	 (face-remap-add-relative 'default :background remote-tramp-bg)))
 (add-hook 'shell-mode-hook 'checker-tramp-shell-hook)
 
 ;; Dropbox
@@ -962,8 +961,8 @@
 (setopt calendar-mark-holidays-flag t
 	calendar-mark-diary-entries-flag t
 	calendar-month-header '(propertize
-	  (format "%s %d" (calendar-month-name month) year)
-	  'font-lock-face 'calendar-month-header)
+				(format "%s %d" (calendar-month-name month) year)
+				'font-lock-face 'calendar-month-header)
 	calendar-time-display-form
         '(24-hours ":" minutes
 		   (if time-zone " (") time-zone (if time-zone ")"))
@@ -976,9 +975,9 @@
 (keymap-set calendar-mode-map "y" 'list-holidays-this-year)
 
 (easy-menu-add-item calendar-mode-map '(menu-bar goto)
-  ["World clock" calendar-world-clock] "Beginning of Week")
+		    ["World clock" calendar-world-clock] "Beginning of Week")
 (easy-menu-add-item calendar-mode-map '(menu-bar holidays)
-  ["Yearly Holidays" list-holidays-this-year])
+		    ["Yearly Holidays" list-holidays-this-year])
 
 (advice-add 'calendar-exit :before #'save-diary)
 
@@ -1018,7 +1017,7 @@
   :after calendar
   :custom (sparkweather-add-footer nil)
   :bind (:map sparkweather-mode-map
-	 ("q" . quit-window)))
+	      ("q" . quit-window)))
 
 
 ;;; Initialize packages
@@ -1040,6 +1039,7 @@
 
 ;; Transient keyboard user interfaces
 (use-package casual
+  :if my/emacs-30-p
   :bind (("M-o" . casual-editkit-main-tmenu)
 	 :map calendar-mode-map
 	 ("M-o" . casual-calendar-tmenu)
@@ -1103,16 +1103,16 @@
 (use-package elpher
   :bind   (("C-c e" . elpher) ; gopher / gemini
 	   :map elpher-mode-map
-		("[" . elpher-back)
-		("y" . elpher-copy-current-url))
+	   ("[" . elpher-back)
+	   ("y" . elpher-copy-current-url))
   :hook	  (elpher-mode . (lambda ()
-	  (setq-local left-margin-width 10)
-	  (set-window-buffer nil (current-buffer))
-	  (my/text-scale-increase)))
+			   (setq-local left-margin-width 10)
+			   (set-window-buffer nil (current-buffer))
+			   (my/text-scale-increase)))
   :init	  (easy-menu-add-item global-map '(menu-bar tools)
-	    ["Gopher" elpher :help "Browse Gopherspace"] 'browse-web)
+			      ["Gopher" elpher :help "Browse Gopherspace"] 'browse-web)
   :config (with-eval-after-load 'org
-  (elpher-org-mode-integration))
+	    (elpher-org-mode-integration))
   (defun cpj/elpher-capture ()
     "Capture a field note about the current Elpher page."
     (interactive)
@@ -1124,13 +1124,13 @@
 (use-package downlink
   :ensure nil
   :commands (downlink downlink-scan
-             downlink-subscribe-current
-             downlink-subscribe-link)
+		      downlink-subscribe-current
+		      downlink-subscribe-link)
   :bind (("C-c g" . downlink)
 	 :map elpher-mode-map
-              ("+" . downlink-subscribe-link)
-              ("=" . downlink-subscribe-current)
-              ("G" . downlink)))
+         ("+" . downlink-subscribe-link)
+         ("=" . downlink-subscribe-current)
+         ("G" . downlink)))
 
 (use-package eww
   :ensure nil
@@ -1171,7 +1171,7 @@
 (use-package free-keys
   :defer t
   :config (add-to-list 'free-keys-modifiers "s" t)
-  	  (add-to-list 'free-keys-modifiers "A" t))
+  (add-to-list 'free-keys-modifiers "A" t))
 
 (use-package go-mode
   :defer t)
@@ -1198,7 +1198,7 @@
 	     ("NOTE"       success bold)
 	     ("DEPRECATED" shadow bold)))
   :hook	(prog-mode . hl-todo-mode)
-	(org-mode . hl-todo-mode))
+  (org-mode . hl-todo-mode))
 
 (use-package list-projects)
 
@@ -1221,7 +1221,7 @@
 	  ("M-n" . nil)
 	  ("M-r" . nil))
   :hook	(mistty-after-process-end . mistty-kill-buffer)
-	(mistty-mode . goto-address-mode))
+  (mistty-mode . goto-address-mode))
 
 (use-package pandoc-mode)
 
@@ -1487,19 +1487,10 @@
 ;;; Org-mode
 (message "→ `org'.")
 
-(setopt org-directory
-        (expand-file-name "~/Documents/org/")
+(setopt org-directory (expand-file-name "~/Documents/org/")
+        org-default-notes-file (expand-file-name "notes.org" org-directory)
 
-        org-default-notes-file
-        (expand-file-name "notes.org" org-directory)
-
-        org-generic-id-locations-file
-        (expand-file-name "var/org-generic-id-locations"
-                          user-emacs-directory)
-
-        org-id-locations-file
-        (expand-file-name "var/org-id-locations"
-                          user-emacs-directory))
+        org-id-locations-file (expand-file-name "var/org-id-locations" user-emacs-directory))
 
 (use-package org
   :ensure nil
@@ -1618,6 +1609,7 @@
   :bind
   (("C-c k" . org-capture)
    ("C-c l" . org-store-link)
+   ("C-c z" . my/agenda)
 
    :map org-mode-map
    ([remap backward-paragraph] . my/org-backward-paragraph)
@@ -1763,9 +1755,9 @@
   ;; Fix `org-table-convert-region' menu entry.
   (define-key org-tbl-menu [Convert\ Region]
               '(menu-item "Convert Region" org-table-convert-region
-                :enable
-                (or (org-region-active-p)
-                    (not (org-at-table-p 'any)))))
+			  :enable
+			  (or (org-region-active-p)
+			      (not (org-at-table-p 'any)))))
 
   ;; Fix table.el error.
   ;; https://github.com/doomemacs/doomemacs/issues/6980
@@ -1815,7 +1807,7 @@
   :after org
   :custom
   (org-rehearsal-auto-enable-directories
-   (delq nil (list ritual-directory)))
+   (delq nil (list (bound-and-true-p ritual-directory))))
   :bind (:map org-mode-map
               ("C-c o m" . org-rehearsal-report))
   :hook (org-mode . org-rehearsal-enable-maybe))
@@ -1984,20 +1976,23 @@ Preserve Org links and report the number of fractions replaced."
   (org-download-heading-lvl nil)
   (org-download-image-org-width 925))
 
-(use-package org-mindmap
-  :vc (:url "https://github.com/krvkir/org-mindmap.git" :rev :newest)
-  :after org
-  :bind
-  (:map org-mindmap-mode-map
-        ("C-c m c" . org-mindmap-insert-child)
-        ("C-c m s" . org-mindmap-insert-sibling)
-        ("C-c m d" . org-mindmap-delete-node)
-        ("C-c m v" . org-mindmap-switch-layout)
-        ("C-c m p" . org-mindmap-switch-compaction)
-        ("C-c m m" . org-mindmap-list-to-mindmap)
-        ("C-c m l" . org-mindmap-to-list))
-  :config
-  (add-hook 'org-mode-hook #'org-mindmap-mode))
+(when (memq :vc use-package-keywords)
+  (eval
+   '(use-package org-mindmap
+      :vc (:url "https://github.com/krvkir/org-mindmap.git"
+		:rev :newest)
+      :after org
+      :bind
+      (:map org-mindmap-mode-map
+            ("C-c m c" . org-mindmap-insert-child)
+            ("C-c m s" . org-mindmap-insert-sibling)
+            ("C-c m d" . org-mindmap-delete-node)
+            ("C-c m v" . org-mindmap-switch-layout)
+            ("C-c m p" . org-mindmap-switch-compaction)
+            ("C-c m m" . org-mindmap-list-to-mindmap)
+            ("C-c m l" . org-mindmap-to-list))
+      :config
+      (add-hook 'org-mode-hook #'org-mindmap-mode))))
 
 (use-package org-ql  ; org query language
   :after org)
@@ -2022,7 +2017,7 @@ Preserve Org links and report the number of fractions replaced."
 ;; calendar-data.org by `maccalfw'.
 ;;
 ;; Corporate Exchange calendar data is projected into
-;; work-calendar.org by an Apple Shortcut on Squirrel (iPad)
+;; calendar-work.org by an Apple Shortcut on Squirrel (iPad)
 ;; and synchronized via iCloud Drive.
 ;;
 ;; Both generated files are read by `org-agenda' as ordinary
@@ -2039,7 +2034,7 @@ Preserve Org links and report the number of fractions replaced."
   "Generated Org file containing macOS Calendar data.")
 
 (defvar cpj/work-calendar-file
-  (expand-file-name "work-calendar.org" org-directory)
+  (expand-file-name "calendar-work.org" org-directory)
   "Generated Org file containing corporate Exchange calendar data.")
 
 (setopt org-agenda-files
@@ -2052,39 +2047,35 @@ Preserve Org links and report the number of fractions replaced."
 ;; The corporate Exchange calendar is available through the
 ;; native Calendar application on Squirrel (iPad).
 ;;
-;; An Apple Shortcut, "Work Calendar Export", extracts upcoming
-;; appointments over a rolling 30-day period and generates an
-;; Org-formatted file, work-calendar.org, in the shared iCloud
-;; Documents/org directory.
+;; An Apple Shortcut, "Work Calendar Export", extracts
+;; appointments over a rolling 60-day window (30 days past
+;; and 30 days future) and generates an Org-formatted file,
+;; calendar-work.org, in the shared iCloud Documents/org
+;; directory.
 ;;
 ;; The Shortcut is invoked by scheduled personal automations
 ;; on Squirrel. Each successful export replaces the previous
 ;; file, thereby accommodating cancellations and amendments.
 ;;
+;; Squirrel's Shortcuts settings require:
+;; Settings → Apps → Shortcuts → Advanced
+;;   Allow Sharing Large Amounts of Data: On
+;;
 ;; Exchange remains the authoritative source. The generated
 ;; file is a disposable, read-only representation intended
 ;; solely for personal time and commitment management.
-;;
-;; Event titles are normalized and truncated to 46 columns
-;; for agenda presentation and printing. The underlying
-;; exported titles remain unaltered.
 ;;
 ;; Should information-handling requirements dictate, the
 ;; Shortcut can substitute the generic title "Work Appointment"
 ;; for actual event titles, preserving availability information
 ;; without disclosing meeting subjects.
 ;;
-;; No Exchange authentication, Azure registration, or Microsoft
-;; software is required on the Mac.
-;;
-;; Implemented 2026-12-15.
-;;
 ;; The freshness of corporate calendar information depends on
 ;; successful Shortcut execution and iCloud synchronization.
 ;; Consult the file modification time if appointments appear
 ;; to be stale.
 
-(defcustom cpj/work-calendar-title-width 46
+(defcustom cpj/work-calendar-title-width 45
   "Maximum display width of corporate calendar titles."
   :type 'integer
   :group 'org-agenda)
@@ -2154,6 +2145,22 @@ Preserve Org links and report the number of fractions replaced."
    buddhist-observation-today
    buddhist-observation-stop-audio))
 
+;; Architectural note (2026-12-16):
+;;
+;; Apple Shortcuts can retrieve events from calendars even
+;; when their visibility is disabled in Calendar.app.
+;; Consequently, the Shortcut-based export mechanism could
+;; also replace the calendar acquisition layer currently
+;; provided by `maccalfw' and `calfw'.
+;;
+;; Such a migration would require preserving calendar
+;; identity and relevant event metadata to retain the
+;; existing functionality of calendar-data.el.
+;;
+;; This represents a viable alternative architecture,
+;; should the existing dependencies become problematic.
+;; No migration is presently contemplated.
+
 (use-package calfw :defer t)
 
 (use-package maccalfw
@@ -2170,17 +2177,13 @@ Preserve Org links and report the number of fractions replaced."
   (calendar-data-past-days 30)
   (calendar-data-future-days 365))
 
+;; daily-info
+
 (use-package biorhythm ; usr/
   :ensure nil
   :commands (biorhythm
              biorhythm-string
              days-on-earth))
-
-(use-package wwv ; usr/
-  :ensure nil
-  :demand t
-  :commands (wwv
-	     wwv-summary))
 
 (use-package ind ; usr/
   :ensure nil
@@ -2198,30 +2201,36 @@ Preserve Org links and report the number of fractions replaced."
   :commands (naval-watch)
   :bind ("C-c d n" . naval-watch))
 
+(use-package wwv ; usr/
+  :ensure nil
+  :demand t
+  :commands (wwv
+	     wwv-summary))
+
 (use-package daily-info ; etc/
   :ensure nil
   :commands (di
              cpj/org-agenda-birthdays)
   :custom
   (daily-info-include-holidays nil)
-  (daily-info-include-diary nil)
-  :config
-  (with-eval-after-load 'org-agenda
-    (add-to-list
-     'org-agenda-custom-commands
-     '("b" "Birthdays"
-       agenda ""
-       ((org-agenda-files (list cpj/calendar-data-file))
-	(org-agenda-include-diary nil)
-	(org-agenda-span calendar-data-future-days)
-	(org-agenda-start-on-weekday nil)
-	(org-agenda-start-day "0d")
-	(org-agenda-show-all-dates nil)
-	(org-agenda-overriding-header "Birthdays")
-	(org-agenda-skip-function
-	 '(org-agenda-skip-entry-if
-           'notregexp
-           "Birthday")))))))
+  (daily-info-include-diary nil))
+
+(with-eval-after-load 'org-agenda
+  (add-to-list
+   'org-agenda-custom-commands
+   '("b" "Birthdays"
+     agenda ""
+     ((org-agenda-files (list cpj/calendar-data-file))
+      (org-agenda-include-diary nil)
+      (org-agenda-span calendar-data-future-days)
+      (org-agenda-start-on-weekday nil)
+      (org-agenda-start-day "0d")
+      (org-agenda-show-all-dates nil)
+      (org-agenda-overriding-header "Birthdays")
+      (org-agenda-skip-function
+       '(org-agenda-skip-entry-if
+         'notregexp
+         "Birthday"))))))
 
 ;;; TeX
 (use-package tex
@@ -2230,7 +2239,7 @@ Preserve Org links and report the number of fractions replaced."
   :mode ("\\.tex\\'" . LaTeX-mode)
   :hook
   (LaTeX-mode . (lambda () ;; Make the prettify addition buffer-local and avoid duplicates
-    (setq-local prettify-symbols-alist (cons '("\\\\&" . ?＆) prettify-symbols-alist))))
+		  (setq-local prettify-symbols-alist (cons '("\\\\&" . ?＆) prettify-symbols-alist))))
   (tex-mode . (lambda () (setq ispell-parser 'tex)))
   :custom
   (font-latex-fontify-sectioning 'color)
@@ -2281,12 +2290,15 @@ Preserve Org links and report the number of fractions replaced."
 
 (use-package print-text-latex
   :ensure nil
+  :commands print-text-agenda
   :custom
   (print-text-latex-save-output nil)
+  (print-text-agenda-workweek-only t)
   :bind (("M-p SPC" . print-text-a5)
-         ("M-p c"   . print-text-card-3x5)
-	 :map org-agenda-mode-map
-	 ("M-p a"   . print-text-agenda)))
+         ("M-p c"   . print-text-card-3x5)))
+
+(with-eval-after-load 'org-agenda
+  (keymap-set org-agenda-mode-map "M-p a" #'print-text-agenda))
 
 (use-package print-text-card
   :ensure nil
@@ -2523,8 +2535,8 @@ Preserve Org links and report the number of fractions replaced."
    (expand-file-name "~/Library/Mobile Documents/iCloud~com~flippencorp~frotz/Documents/Saves/")))
 
 (when *gnu*
-	(setq browse-url-secondary-browser-function 'browse-url-generic
-	      browse-url-generic-program "firefox-esr"))
+  (setq browse-url-secondary-browser-function 'browse-url-generic
+	browse-url-generic-program "firefox-esr"))
 
 
 ;;; sundry
@@ -2555,10 +2567,10 @@ Preserve Org links and report the number of fractions replaced."
   (pdf-annot-activate-created-annotations t)
   (pdf-view-display-size 'fit-width)
   :bind (:map pdf-view-mode-map
-         ("C-s" . isearch-forward)
-         ("h" . pdf-annot-activate-created-annotations)
-         ("t" . pdf-annot-add-text-annotation)
-         ("D" . pdf-annot-delete))
+              ("C-s" . isearch-forward)
+              ("h" . pdf-annot-activate-created-annotations)
+              ("t" . pdf-annot-add-text-annotation)
+              ("D" . pdf-annot-delete))
   :magic ("%PDF" . pdf-view-mode)
   :config (pdf-tools-install :no-query))
 
@@ -2582,17 +2594,32 @@ Preserve Org links and report the number of fractions replaced."
 (add-hook 'emacs-startup-hook #'efs/display-startup-time)
 
 ;; Work-specific
-(when *w32*
-  (load (expand-file-name ".work" user-emacs-directory) 'noerror nil))
+;;; Access work agenda from any machine (Dropbox)
+(defun my/find-work-agenda ()
+  "Open the work agenda."
+  (interactive)
+  (find-file "/db:/!.org"))
 
-(when *mac*
-  (defun my/find-work-agenda ()
-    "Open the work agenda."
-    (interactive)
-    (find-file "/db:/!.org"))
+;;; Environment-specific agenda configuration
+(let ((work-file (expand-file-name ".work" user-emacs-directory)))
+  (if (and *w32* (file-exists-p work-file))
+      (progn
+        (load work-file nil nil t)
 
-  (keymap-global-set "C-c Z" #'my/find-work-agenda)
-  (which-key-alias "C-c Z" "work-agenda"))
+        ;; Bypass personal calendar-data machinery.
+        (keymap-global-set "C-c a" #'org-agenda-list)
+        (keymap-global-set "C-c z" #'my/find-work-agenda)
+
+        ;; Preserve bindings after Org Agenda initializes.
+        (with-eval-after-load 'org-agenda
+          (keymap-global-set "C-c a" #'org-agenda-list)
+          (keymap-global-set "C-c z" #'my/find-work-agenda))
+
+        (which-key-alias "C-c z" "work-agenda"))
+
+    ;; Personal environment: provide additional access to work agenda.
+    (keymap-global-set "C-c Z" #'my/find-work-agenda)
+    (which-key-alias "C-c Z" "work-agenda")))
 
 
 ;;; UX
@@ -2675,7 +2702,6 @@ Preserve Org links and report the number of fractions replaced."
 (keymap-global-set "M-s s" 'isearch-forward)
 (keymap-global-set "M-s r" 'isearch-backward)
 
-(keymap-global-set "C-l" 'my/recenter-top-bottom)
 (keymap-global-set "C-x x s" 'save-all-unsaved)
 
 (keymap-global-set "M-d" 'kill-word-dwim)
@@ -2685,7 +2711,7 @@ Preserve Org links and report the number of fractions replaced."
 ;; https://www.matem.unam.mx/~omar/apropos-emacs.html#writing-experience
 (keymap-global-set "C-d" 'delete-forward-char)      ; better replacement for delete-char
 (keymap-global-set "M-c" 'capitalize-dwim)          ; capitalize-word
-(keymap-global-set "M-K" 'kill-paragraph)           ; M-k capitalizes sentence
+(keymap-global-set "M-K" 'kill-paragraph)           ; M-k kill-sentence
 (keymap-global-set "C-x M-t" 'transpose-paragraphs) ; C-x C-t transpose-lines
 
 (keymap-global-set "<remap> <mark-word>" 'mark-whole-word)
@@ -2751,8 +2777,6 @@ Preserve Org links and report the number of fractions replaced."
 
 (keymap-global-set "C-c x b"	'flush-blank-lines)
 (which-key-alias "C-c x" "text")
-
-(keymap-global-set "C-c z"	'my/agenda)
 
 
 ;;; Ctrl-x (buffer functions)
