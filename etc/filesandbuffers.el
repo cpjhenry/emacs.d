@@ -368,10 +368,10 @@ mode when toggled off."
     (progn (visual-fill-column-mode)
 	   (toggle-fill-column-center))))
 
-(require 'shr)
 (defun preview-html ()
   "Render buffer as HTML."
   (interactive)
+  (require 'shr)
   (shr-render-buffer (current-buffer)))
 
 (defun my/eval-region (b e)

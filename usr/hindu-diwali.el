@@ -11,7 +11,13 @@
 
 (require 'calendar)
 (require 'holidays)
-(require 'hindu-calendar)
+
+(defvar hindu-calendar-month-type)
+(defvar hindu-calendar-lunar-type)
+
+(declare-function hindu-calendar-sidereal-lunar
+                  "hindu-calendar"
+                  (&optional year month date))
 
 (defconst holiday-diwali-dates
   '((2022 . (10 24 2022))
@@ -46,6 +52,7 @@ attempting a full panchang calculation.")
 
 Identify Diwali as Kartika amavasya.  When amavasya is skipped
 at sunrise, return the preceding civil date."
+  (require 'hindu-calendar)
   (let ((hindu-calendar-month-type "Chaitra")
         (hindu-calendar-lunar-type "Purnimanta")
         previous-date

@@ -111,5 +111,8 @@
 ;; untouched.
 (setenv "LIBRARY_PATH" nil)
 
+;; Package initialization is handled explicitly in init.el.
+(setq package-enable-at-startup nil)
+
 ;;; early-init.el ends here
 ; LocalWords:  dir eln tmp

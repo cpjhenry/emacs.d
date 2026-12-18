@@ -32,25 +32,24 @@
       (add-to-list 'load-path (directory-file-name path)))))
 
 ;; Environmental constants
-(message "→ environment.")
-(defconst *mac* (eq system-type 'darwin))
-(defconst *gnu* (eq system-type 'gnu/linux))
-(defconst *w32* (eq system-type 'windows-nt))
+(defconst mac-p (eq system-type 'darwin))
+(defconst gnu-linux-p (eq system-type 'gnu/linux))
+(defconst windows-p (eq system-type 'windows-nt))
 
 (defconst system-short-name (car (split-string (system-name) "\\.")) "Hostname of local machine.")
-(defconst *bullwinkle* (string-equal system-short-name "bullwinkle"))
-(defconst *natasha* (string-equal system-short-name "natasha"))
+(defconst bullwinkle-p (string-equal system-short-name "bullwinkle"))
+(defconst natasha-p (string-equal system-short-name "natasha"))
 
-(defconst my/emacs-29-p (>= emacs-major-version 29) "Non-nil when running Emacs 29 or newer.")
-(defconst my/emacs-30-p (>= emacs-major-version 30) "Non-nil when running Emacs 30 or newer.")
-(defconst my/emacs-31-p (>= emacs-major-version 31) "Non-nil when running Emacs 31 or newer.")
-(defconst my/emacs-32-p (>= emacs-major-version 32) "Non-nil when running Emacs 32 or newer.")
+(defconst emacs-29-p (>= emacs-major-version 29) "Non-nil when running Emacs 29 or newer.")
+(defconst emacs-30-p (>= emacs-major-version 30) "Non-nil when running Emacs 30 or newer.")
+(defconst emacs-31-p (>= emacs-major-version 31) "Non-nil when running Emacs 31 or newer.")
+(defconst emacs-32-p (>= emacs-major-version 32) "Non-nil when running Emacs 32 or newer.")
 
 (defvar cpj/init-loading-incomplete t
   "Non-nil while init.el is still loading.")
 
 (when (bound-and-true-p ns-emacs-plus-version)
-  (message "→ Running `Emacs Plus %s'." ns-emacs-plus-version))
+  (message "→ Emacs Plus %s" ns-emacs-plus-version))
 (load "rc/me" 'noerror 'nomessage)
 (when (and (bound-and-true-p user-full-name)
            (not (string-empty-p user-full-name)))
@@ -60,7 +59,7 @@
 
 
 ;;; Customize
-(when *mac*
+(when mac-p
   (setopt mac-function-modifier nil
 	  mac-control-modifier 'control	; Control
 	  mac-option-modifier 'meta	; Meta
@@ -130,11 +129,11 @@
   ;; Font
   (add-to-list 'default-frame-alist '(font . "Inconsolata 23")))
 
-(when *gnu*
+(when gnu-linux-p
   (add-to-list 'default-frame-alist '(font . "Monospace 17"))
   (message "→ Running on GNU/Linux."))
 
-(when *w32*
+(when windows-p
   (setopt w32-apps-modifier 'super)
 
   (keymap-global-set "<f11>" 'toggle-frame-maximized)
@@ -148,14 +147,17 @@
 ;;; Initialize package manager
 (require 'package)
 (setopt package-archive-column-width 1
-	package-user-dir (expand-file-name "var/elpa/" user-emacs-directory)
-	package-gnupghome-dir (expand-file-name "var/elpa/" user-emacs-directory))
-(package-initialize)
+        package-user-dir (expand-file-name "var/elpa/" user-emacs-directory)
+        package-gnupghome-dir (expand-file-name "var/elpa/" user-emacs-directory))
+
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
-(unless package-archive-contents (package-refresh-contents))
+(package-initialize)
 
 (unless (package-installed-p 'use-package)
+  (unless (assq 'use-package package-archive-contents)
+    (package-refresh-contents))
   (package-install 'use-package))
+
 (use-package use-package
   :ensure nil
   :custom
@@ -170,7 +172,6 @@
 (setopt	standard-indent 4
 	tab-width 4
 
-	ad-redefinition-action 'accept
 	async-shell-command-buffer 'new-buffer
 	auth-sources '("~/.authinfo")
 	case-fold-search t
@@ -238,14 +239,15 @@
 	read-buffer-completion-ignore-case t
 	read-file-name-completion-ignore-case t)
 
-;; files --- move out of ~/.emacs.d
-(setopt
- custom-file (expand-file-name "var/custom.el" user-emacs-directory)
- nsm-settings-file (expand-file-name "var/network-security.data" user-emacs-directory)
- transient-history-file (expand-file-name "var/transient/history.el" user-emacs-directory)
- transient-levels-file (expand-file-name "var/transient/levels.el" user-emacs-directory)
- transient-values-file (expand-file-name "var/transient/values.el" user-emacs-directory)
- url-configuration-directory (expand-file-name "var/url/configuration/" user-emacs-directory))
+(setq ad-redefinition-action 'accept)
+
+;; files (ensure that none of these are created in ~/.emacs.d)
+(setopt custom-file (expand-file-name "var/custom.el" user-emacs-directory)
+	nsm-settings-file (expand-file-name "var/network-security.data" user-emacs-directory)
+	transient-history-file (expand-file-name "var/transient/history.el" user-emacs-directory)
+	transient-levels-file (expand-file-name "var/transient/levels.el" user-emacs-directory)
+	transient-values-file (expand-file-name "var/transient/values.el" user-emacs-directory)
+	url-configuration-directory (expand-file-name "var/url/configuration/" user-emacs-directory))
 
 ;; garbage collection
 (use-package gcmh :config (gcmh-mode 1))
@@ -284,6 +286,7 @@
 
 (use-package bookmark
   :ensure nil
+  :defer t
   :custom
   (bookmark-save-flag 1)
   (bookmark-fringe-mark nil)
@@ -319,6 +322,7 @@
 
 (use-package grep
   :ensure nil
+  :defer t
   :custom
   (grep-use-headings t))
 
@@ -335,7 +339,6 @@
 
 (use-package info
   :ensure nil
-  :demand t
   :bind (:map Info-mode-map
               ("q" . kill-current-buffer)
               ("[" . Info-history-back)
@@ -359,12 +362,14 @@
   (Man-notify-method 'pushy))
 
 (use-package multisession
+  :defer t
   :custom
   (multisession-directory
    (expand-file-name "var/multisession/" user-emacs-directory)))
 
 (use-package net-utils
   :ensure nil
+  :defer t
   :custom
   (whois-server-name "whois.ca.fury.ca")
   :config
@@ -376,17 +381,20 @@
   (advice-add #'whois :after #'cpj/whois-use-net-utils-mode))
 
 (use-package persist
+  :defer t
   :custom
   (persist--directory-location
    (expand-file-name "var/persist/" user-emacs-directory)))
 
 (use-package request
+  :defer t
   :custom
   (request-storage-directory
    (expand-file-name "var/request/" user-emacs-directory)))
 
 (use-package shr
   :ensure nil
+  :defer t
   :custom
   (shr-folding-mode t)
   (shr-inhibit-images t)
@@ -416,13 +424,13 @@
               ("q" . View-kill-and-leave)))
 
 ;; quit-window / kill-buffer
-(if my/emacs-31-p
+(if emacs-31-p
     (setopt quit-window-kill-buffer t)
   (define-key key-translation-map [remap quit-window] #'my/quit-window))
 (keymap-set messages-buffer-mode-map "q" #'bury-buffer)
 
 ;; kill-region
-(if my/emacs-31-p
+(if emacs-31-p
     (setopt kill-region-dwim 'emacs-word))
 
 ;; Files and saving
@@ -598,7 +606,7 @@
 	mode-line-compact nil
 	mode-line-position (list mode-line-percent-position " " "(%l,%C)")
 	mode-line-right-align-edge 'right-fringe)
-(if my/emacs-30-p (setopt project-mode-line t))
+(if emacs-30-p (setopt project-mode-line t))
 
 (column-number-mode)
 ;(display-battery-mode)
@@ -654,7 +662,7 @@
   :config
   (set-face-attribute 'dired-ignored nil
 		      :inherit 'dired-file-name)
-  (unless *w32* (setq dired-kill-when-opening-new-dired-buffer t))
+  (unless windows-p (setq dired-kill-when-opening-new-dired-buffer t))
   (defalias 'dired-find-file 'dired-find-alternate-file)
   (advice-add 'dired-find-file-other-window :after
 	      (lambda (&rest r) (delete-other-windows)))
@@ -672,6 +680,7 @@
 
 (use-package image-dired
   :ensure nil
+  :defer t
   :custom
   (image-dired-thumbnail-storage 'standard))
 
@@ -720,7 +729,7 @@
   :ensure nil
   :custom (ls-lisp-use-string-collate nil)
   (ls-lisp-ignore-case t)
-  :config (unless *w32* (setopt ls-lisp-use-insert-directory-program nil)))
+  :config (unless windows-p (setopt ls-lisp-use-insert-directory-program nil)))
 
 (use-package dired-narrow
   :bind
@@ -854,7 +863,7 @@
 ;;; frames
 (message "→ Establishing frame logic.")
 
-(when *mac*
+(when mac-p
 
   ;; Finder's `Open With...' and `org-protocol' use the Emacs Plus
   ;; `Emacs Client.app' installed in /Applications.
@@ -939,7 +948,7 @@
 
   (use-package mac-notch-tab-bar
     :ensure nil
-    :when *mac*
+    :when mac-p
     :config (mac-notch-tab-bar-mode 1)))
 
 
@@ -950,7 +959,7 @@
 (require 'liturgical-year) ; usr/
 (require 'discordian-calendar) ; usr/
 (require 'mercury-retrograde) ; usr/
-(use-package hindu-calendar)
+(use-package hindu-calendar :defer t)
 (require 'hindu-diwali) ; usr/
 (require 'calendar-holiday-extras) ; usr/
 (require 'local-holidays) ; etc/
@@ -1038,8 +1047,7 @@
 ;; :config
 
 ;; Transient keyboard user interfaces
-(use-package casual
-  :if my/emacs-30-p
+(when emacs-30-p (use-package casual
   :bind (("M-o" . casual-editkit-main-tmenu)
 	 :map calendar-mode-map
 	 ("M-o" . casual-calendar-tmenu)
@@ -1057,7 +1065,7 @@
   (advice-add 'casual-timezone-planner :after (lambda (&rest _) (calendar-exit-kill)))
   (keymap-set casual-timezone-planner-mode-map "q" #'kill-current-buffer)
   (with-eval-after-load 'man
-    (keymap-set Man-mode-map "M-o" #'casual-man-tmenu)))
+    (keymap-set Man-mode-map "M-o" #'casual-man-tmenu))))
 
 ;; Fast, friendly searching with ripgrep
 (use-package deadgrep
@@ -1173,8 +1181,7 @@
   :config (add-to-list 'free-keys-modifiers "s" t)
   (add-to-list 'free-keys-modifiers "A" t))
 
-(use-package go-mode
-  :defer t)
+(use-package go-mode :defer t)
 
 (use-package google-translate
   :bind (("C-c t t" . google-translate-at-point)
@@ -1200,7 +1207,7 @@
   :hook	(prog-mode . hl-todo-mode)
   (org-mode . hl-todo-mode))
 
-(use-package list-projects)
+(use-package list-projects :defer t)
 
 (use-package lorem-ipsum
   :bind
@@ -1223,18 +1230,18 @@
   :hook	(mistty-after-process-end . mistty-kill-buffer)
   (mistty-mode . goto-address-mode))
 
-(use-package pandoc-mode)
+(use-package pandoc-mode :defer t)
 
 (use-package shortcuts-mode
   :bind (("<f9>" . shortcuts-mode)))
 
-(use-package simple-httpd :ensure t)
+(use-package simple-httpd :defer t)
 
-(use-package ssh)
+(use-package ssh :defer t)
 
-(use-package tmr)
+(use-package tmr :defer t)
 
-(use-package visible-mark) ; make the mark visible
+(use-package visible-mark :defer t) ; make the mark visible
 
 (use-package wiki-summary
   :bind ("M-s M-s" . cpj/wiki-summary)
@@ -1383,6 +1390,7 @@
 ;; while editing; Checkdoc is too chatty for continuous feedback.
 (use-package checkdoc
   :ensure nil
+  :defer t
   :config
   (setq checkdoc-column-zero-backslash-before-paren nil
         checkdoc-force-docstrings-flag nil
@@ -1426,7 +1434,6 @@
 
 ;; Markdown
 (use-package markdown-mode
-  :demand t
   :custom (markdown-command "multimarkdown")
   (markdown-enable-prefix-prompts nil)
   (markdown-italic-underscore t)
@@ -1831,7 +1838,7 @@
 ;; HACK · After upgrading org-chef, adjust spacing in
 ;; `org-chef-recipe-to-org-element' from `pre-' to `post-'.
 (use-package org-chef
-  :if *natasha*
+  :if natasha-p
   :after (org org-capture)
   :config
   (defvar org-chef-recipe-book "~/Documents/Recipes/Cookbook.org"
@@ -1970,7 +1977,7 @@ Preserve Org links and report the number of fractions replaced."
   (ox-extras-activate '(ignore-headlines)))
 
 (use-package org-download ; `org-download-yank'
-  :if *natasha*
+  :if natasha-p
   :after org
   :custom
   (org-download-heading-lvl nil)
@@ -1998,7 +2005,7 @@ Preserve Org links and report the number of fractions replaced."
   :after org)
 
 (use-package org-ref ; setup bibliography, cite, ref, and label org-mode links
-  :if *natasha*
+  :if natasha-p
   :disabled
   :after org
   :init
@@ -2234,7 +2241,7 @@ Preserve Org links and report the number of fractions replaced."
 
 ;;; TeX
 (use-package tex
-  :unless *w32*
+  :unless windows-p
   :ensure auctex
   :mode ("\\.tex\\'" . LaTeX-mode)
   :hook
@@ -2309,13 +2316,13 @@ Preserve Org links and report the number of fractions replaced."
 
 ;;; Configure specific machines
 (message "→ specific machines.")
-(when *natasha*
+(when natasha-p
   (setopt browse-url-secondary-browser-function 'browse-url-generic
 	  browse-url-generic-program "open"))
 
 ;; Mail / News
 (use-package gnus
-  :if *natasha*
+  :if natasha-p
   :ensure nil
   :defer t
   :bind
@@ -2329,7 +2336,6 @@ Preserve Org links and report the number of fractions replaced."
   (gnus-novice-user nil)
   (gnus-permanently-visible-groups
    (regexp-opt '("Drafts" "INBOX" "Sent") 'symbols))
-  (gnus-select-method user-gnus-select-method)
   (gnus-secondary-select-methods user-gnus-secondary-select-methods)
   (gnus-read-newsrc-file nil)
   (gnus-show-threads nil)
@@ -2345,20 +2351,21 @@ Preserve Org links and report the number of fractions replaced."
   (read-mail-command #'gnus)
   :hook
   (gnus-exit-gnus . cpj/gnus-export-newsrc)
-  :config
-  (load "gnus-functions" nil 'nomessage)
-  (gnus-add-configuration
-   '(only-article (vertical 1.0 (article 1.0 point))))
-
+  :init
+  (setq gnus-select-method user-gnus-select-method)
   (easy-menu-remove-item global-map '(menu-bar tools) 'gnus)
   (easy-menu-remove-item global-map '(menu-bar tools) 'rmail)
   (easy-menu-add-item global-map '(menu-bar tools)
 		      ["Read Mail and Net News" menu-bar-read-mail
 		       :help "Read your mail and network news groups"]
-		      "Compose New Mail"))
+		      "Compose New Mail")
+  :config
+  (load "gnus-functions" nil 'nomessage)
+  (gnus-add-configuration
+   '(only-article (vertical 1.0 (article 1.0 point)))))
 
 (use-package nndraft
-  :if *natasha*
+  :if natasha-p
   :ensure nil
   :defer t
   :config
@@ -2371,8 +2378,9 @@ Preserve Org links and report the number of fractions replaced."
               :around #'cpj/nndraft-expire-without-backup-directory))
 
 (use-package smtpmail
-  :if *natasha*
+  :if natasha-p
   :ensure nil
+  :defer t
   :custom
   (smtpmail-smtp-server user-mail-server)
   (smtpmail-smtp-service 587)
@@ -2382,13 +2390,15 @@ Preserve Org links and report the number of fractions replaced."
 
 (use-package ecomplete
   :ensure nil
+  :defer t
   :custom
   (ecomplete-database-file
    (concat user-emacs-directory "var/ecompleterc")))
 
 (use-package message
-  :if *natasha*
+  :if natasha-p
   :ensure nil
+  :defer t
   :custom
   (message-kill-buffer-on-exit t)
   (message-kill-buffer-query nil)
@@ -2407,7 +2417,7 @@ Preserve Org links and report the number of fractions replaced."
 
 ;; RSS
 (use-package elfeed
-  :if *natasha*
+  :if natasha-p
   :custom
   (elfeed-db-directory (expand-file-name "var/elfeed/db/" user-emacs-directory))
   (elfeed-enclosure-default-dir
@@ -2473,7 +2483,7 @@ Preserve Org links and report the number of fractions replaced."
 
 (use-package elfeed-daily
   :ensure nil
-  :if *natasha*
+  :if natasha-p
   :commands cpj/elfeed-daily
   :custom
   (elfeed-search-filter "@6months +unread -daily")
@@ -2487,7 +2497,7 @@ Preserve Org links and report the number of fractions replaced."
 
 ;; Others
 (use-package chess
-  :if	*natasha*
+  :if	natasha-p
   :defer t
   :custom
   (chess-images-default-size 90)     ; comfortable board scale
@@ -2497,14 +2507,14 @@ Preserve Org links and report the number of fractions replaced."
     "UCI chess engine thinking time per move, in milliseconds."))
 
 (use-package gnugo ; Game of Go
-  :if *natasha*
+  :if natasha-p
   :defer t
   :init
   (easy-menu-add-item  global-map '(menu-bar tools games)
 		       ["Go" gnugo :help "Play Go"] "Gomoku"))
 
 (use-package nov                         ; Read EPUB files
-  :if *natasha*
+  :if natasha-p
   :defer t
   :custom
   (nov-save-place-file
@@ -2520,7 +2530,7 @@ Preserve Org links and report the number of fractions replaced."
                  "^\\*nov unzip\\*$")))
 
 (use-package zmachine ; usr/
-  :if *natasha*
+  :if natasha-p
   :ensure nil
   :commands (zmachine
              zmachine-list-games
@@ -2534,7 +2544,7 @@ Preserve Org links and report the number of fractions replaced."
   (zmachine-save-directory
    (expand-file-name "~/Library/Mobile Documents/iCloud~com~flippencorp~frotz/Documents/Saves/")))
 
-(when *gnu*
+(when gnu-linux-p
   (setq browse-url-secondary-browser-function 'browse-url-generic
 	browse-url-generic-program "firefox-esr"))
 
@@ -2562,7 +2572,7 @@ Preserve Org links and report the number of fractions replaced."
 
 ;; https://jonathanabennett.github.io/blog/2019/05/29/writing-academic-papers-with-org-mode/
 (use-package pdf-tools
-  :if *mac*
+  :if mac-p
   :custom
   (pdf-annot-activate-created-annotations t)
   (pdf-view-display-size 'fit-width)
@@ -2602,7 +2612,7 @@ Preserve Org links and report the number of fractions replaced."
 
 ;;; Environment-specific agenda configuration
 (let ((work-file (expand-file-name ".work" user-emacs-directory)))
-  (if (and *w32* (file-exists-p work-file))
+  (if (and windows-p (file-exists-p work-file))
       (progn
         (load work-file nil nil t)
 
@@ -2666,7 +2676,7 @@ Preserve Org links and report the number of fractions replaced."
 (keymap-set key-translation-map "A-<up>" "<prior>")
 (keymap-set key-translation-map "A-<down>" "<next>")
 
-(when *mac*
+(when mac-p
   (keymap-set key-translation-map "s-<up>" "<prior>")
   (keymap-set key-translation-map "s-<down>" "<next>"))
 
@@ -2678,9 +2688,9 @@ Preserve Org links and report the number of fractions replaced."
 
 ;(use-package disable-mouse)
 ;(global-disable-mouse-mode)
-(unless *w32* (mouse-avoidance-mode 'banish))
+(unless windows-p (mouse-avoidance-mode 'banish))
 
-(when *mac*
+(when mac-p
   ;; https://lmno.lol/alvaro/hey-mouse-dont-mess-with-my-emacs-font-size
   (keymap-global-set "<pinch>" #'ignore))
 
