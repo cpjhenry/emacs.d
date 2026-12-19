@@ -49,7 +49,7 @@
   "Non-nil while init.el is still loading.")
 
 (when (bound-and-true-p ns-emacs-plus-version)
-  (message "→ Emacs Plus %s" ns-emacs-plus-version))
+  (message "• Emacs Plus %s" ns-emacs-plus-version))
 (load "rc/me" 'noerror 'nomessage)
 (when (and (bound-and-true-p user-full-name)
            (not (string-empty-p user-full-name)))
@@ -1324,7 +1324,7 @@
 ;; Emacs lisp
 (use-package elisp-tools
   :ensure nil
-  :demand t
+  :commands elisp-check-literal-form-feeds
   :bind
   (:map emacs-lisp-mode-map
         ("C-c C-e" . elisp-eval-page-region-or-buffer)
@@ -2267,7 +2267,6 @@ Preserve Org links and report the number of fractions replaced."
 (keymap-global-set "<f7>" 'my/ispell-buffer)
 
 (use-package jinx
-  :demand t
   :pin gnu ; source from 'gnu' package archives only
   :if (executable-find "aspell")
   :bind
