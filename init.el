@@ -1981,7 +1981,12 @@ Preserve Org links and report the number of fractions replaced."
   :after org
   :custom
   (org-download-heading-lvl nil)
-  (org-download-image-org-width 925))
+  (org-download-image-dir "images/")
+  (org-download-image-latex-width "0.5\textwidth")
+  (org-download-image-org-width 925)
+  (org-download-timestamp "")
+  :bind (:map org-mode-map
+	      ("C-c o d" . org-download-yank)))
 
 (when (memq :vc use-package-keywords)
   (eval

@@ -436,7 +436,7 @@ in parentheses."
   (pcase-let ((`(,month ,day ,year)
                (hanke-henry-calendar-from-gregorian utc-date)))
     (ind--two-column-line
-     (format "%d %s"
+     (format "%2d %s"
              day
              (hanke-henry-calendar-month-name month))
      (format "H-H %d" year))))
@@ -450,7 +450,7 @@ in parentheses."
       (format "YOLD %d" year)))
     (`(,season ,day ,year)
      (ind--two-column-line
-      (format "%d %s"
+      (format "%2d %s"
               day
               (discordian-calendar-season-name season))
       (format "YOLD %d" year)))))
@@ -466,7 +466,7 @@ in parentheses."
                   calendar-hebrew-month-name-array-common-year))
                (month-name (aref months (1- month))))
     (ind--two-column-line
-     (format "%d %s" day month-name)
+     (format "%2d %s" day month-name)
      (format "AM %d" year))))
 
 ;;; Persian dates
@@ -477,7 +477,7 @@ in parentheses."
                (`(,month ,day ,year)
                 (calendar-persian-from-absolute absolute)))
     (ind--era-line
-     (format "%d %s"
+     (format "%2d %s"
              day
              (aref calendar-persian-month-name-array
                    (1- month)))
@@ -496,7 +496,7 @@ in parentheses."
                (long-count
                 (calendar-mayan-long-count-from-absolute absolute)))
     (ind--two-column-line
-     (format "%d %s · %d %s"
+     (format "%2d %s · %d %s"
              tz-number
              (aref ind--mayan-tzolkin-names (1- tz-name))
              haab-day

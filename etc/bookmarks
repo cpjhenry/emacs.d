@@ -30,10 +30,10 @@
  (handler . Info-bookmark-jump))
 ("org-capture-last-stored"
  (filename . "~/Documents/org/notes.org")
- (front-context-string . "** [[https://www")
- (rear-context-string . "uture History]]\n")
- (position . 42099)
- (last-modified 27423 31040 972987 0))
+ (front-context-string . "** [[https://lin")
+ (rear-context-string . "mmyDouglas.ca]]\n")
+ (position . 42171)
+ (last-modified 27430 61561 823052 0))
 ("2023-05-10 - Six years of gopher"
  (position . 684)
  (location . "gemini://zaibatsu.circumlunar.space/users/solderpunk/gemlog/six-years-of-gopher.gmi")
