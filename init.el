@@ -659,6 +659,7 @@
 	  ("C-<home>" . dired-home)
 	  ("C-<end>" . dired-end)
 	  ("M-s-c" . cpj/dired-copy-file))
+  :hook (dired-mode . (lambda () (setq-local truncate-lines t)))
   :config
   (set-face-attribute 'dired-ignored nil
 		      :inherit 'dired-file-name)
@@ -1976,13 +1977,13 @@ Preserve Org links and report the number of fractions replaced."
   (require 'ox-extra)
   (ox-extras-activate '(ignore-headlines)))
 
-(use-package org-download ; `org-download-yank'
+(use-package org-download
   :if natasha-p
   :after org
   :custom
   (org-download-heading-lvl nil)
   (org-download-image-dir "images/")
-  (org-download-image-latex-width "0.5\textwidth")
+  (org-latex-image-default-width ".5\\textwidth")
   (org-download-image-org-width 925)
   (org-download-timestamp "")
   :bind (:map org-mode-map

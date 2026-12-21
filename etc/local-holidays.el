@@ -199,12 +199,13 @@ and related calendar references."
 
    holiday-other-holidays
    '((holiday-float 7 0 -1 "Garland Sunday") ; traditional pilgrimage to Croagh Patrick
+     (holiday-fixed 7 23   "Earthstrong of Haile Selassie")
      (holiday-fixed 12 17  "Saturnalia")
      (holiday-fixed 12 23  "Festivus")
      (holiday-fixed 12 26  "Kwanzaa")
 
-     (holiday-julian 1 1  "Old New Year")
-     (holiday-julian 2 14 "Old St. Valentine's Day"))
+     (holiday-julian 1 1   "Old New Year")
+     (holiday-julian 2 14  "Old St. Valentine's Day"))
 
    holiday-bahai-holidays
    '((holiday-bahai-naw-ruz))
