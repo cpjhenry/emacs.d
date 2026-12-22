@@ -612,6 +612,51 @@
 ;(display-battery-mode)
 ;(display-time-mode)
 
+;; New mail notification
+
+(defvar cpj/mail-waiting nil
+  "Non-nil when new mail is waiting.")
+
+(defvar cpj/mail-last-check 0
+  "Time of the last mail check.")
+
+(defvar cpj/mail-check-interval 300
+  "Minimum interval between mail checks, in seconds.")
+
+(defun cpj/check-mail ()
+  "Check for new mail asynchronously and return the cached status."
+  (when (and (>= (- (float-time) cpj/mail-last-check)
+                 cpj/mail-check-interval)
+             (not (get-process "chkmail"))
+             (executable-find "fetchmail"))
+    (setq cpj/mail-last-check (float-time))
+    (let ((default-directory "~/"))
+      (make-process
+       :name "chkmail"
+       :buffer nil
+       :noquery t
+       :connection-type 'pipe
+       :command '("fetchmail" "--timeout" "5"
+                  "--user" "cn914" "--check" "mail.ncf.ca")
+       :sentinel
+       (lambda (proc _event)
+         (when (eq (process-status proc) 'exit)
+           (pcase (process-exit-status proc)
+             (0 (setq cpj/mail-waiting t))
+             (1 (setq cpj/mail-waiting nil)))
+           (display-time-update))))))
+  cpj/mail-waiting)
+
+(use-package time
+  :ensure nil
+  :if natasha-p
+  :custom
+  (display-time-mail-function #'cpj/check-mail)
+  (display-time-use-mail-icon nil)
+  (display-time-mail-string "@")
+  :config
+  (display-time-mode 1))
+
 
 ;;; IDO
 ;; https://www.emacswiki.org/emacs/InteractivelyDoThings
@@ -2934,3 +2979,4 @@ Preserve Org links and report the number of fractions replaced."
 ; LocalWords:  abbrev bullwinkle natasha Inconsolata multimarkdown
 ; LocalWords:  usepackage paperwidth paperheight setmainfont fontsize
 ; LocalWords:  parindent mailto SteelBlue SeaGreen elisp cgi gpl
+; LocalWords:  fetchmail chkmail textwidth
