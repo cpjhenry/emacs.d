@@ -429,6 +429,10 @@ mode when toggled off."
 
 
 ;; Formatting helpers
+(defconst ordinal-suffix-display
+  '((raise 0.3) (height 0.7))
+  "Display specification for ordinal suffixes.")
+
 (defun commify-number (n)
   "Return N with thousands separators."
   (let ((s (number-to-string n)))
@@ -452,9 +456,7 @@ Unless PLAIN is non-nil, display the suffix raised and smaller."
      (commify-number n)
      (if plain
          suffix
-       (propertize suffix
-                   'display '(raise 0.3)
-                   'face '(:height 0.8))))))
+       (propertize suffix 'display ordinal-suffix-display)))))
 
 
 ;; DIRED functions

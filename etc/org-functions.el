@@ -391,6 +391,29 @@ current month if no calendar month is displayed."
 	 (org-agenda-files (list cpj/org-agenda-file)))
     (org-agenda-list)))
 
+;; sorting
+(defun cpj/org-agenda-birthdays-last (a b)
+  "Sort birthday entries after other agenda entries."
+  (let ((a-birthday (string-match-p "\\bBirthday\\b" a))
+        (b-birthday (string-match-p "\\bBirthday\\b" b)))
+    (cond
+     ((and a-birthday (not b-birthday)) 1)
+     ((and b-birthday (not a-birthday)) -1)
+     (t nil))))
+
+;; ordinals
+(defun cpj/org-agenda-superscript-birthdays ()
+  "Superscript ordinal suffixes in birthday agenda entries."
+  (save-excursion
+    (save-match-data
+      (with-silent-modifications
+        (goto-char (point-min))
+        (while (re-search-forward
+                "\\b[0-9]+\\(st\\|nd\\|rd\\|th\\) Birthday\\b" nil t)
+          (put-text-property
+           (match-beginning 1) (match-end 1)
+           'display ordinal-suffix-display))))))
+
 
 ;;;###autoload
 (defun my/org-agenda-list ()

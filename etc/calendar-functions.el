@@ -278,9 +278,11 @@ Each weekday is a symbol such as `monday', `tuesday', or `saturday'."
   "Display historical anniversary TEXT for MONTH, DAY, and YEAR."
   (when (and (= (calendar-extract-month date) month)
              (= (calendar-extract-day date) day))
-    (format "%s (%d %s)"
-            text year
-            (ordinal-number (- (calendar-extract-year date) year) t))))
+    ;; Org Agenda propagates the final character's text properties
+    ;; across diary entries.  U+200B confines superscripting to the suffix.
+    (format "%s (%d) - %s\u200b"
+        text year
+        (ordinal-number (- (calendar-extract-year date) year)))))
 
 
 ;;; calfw

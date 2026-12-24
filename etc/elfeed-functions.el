@@ -61,6 +61,7 @@
      (goto-char (point-max))
      (recenter -1))))
 
+
 ;; Fix /. articles
 (defun cpj/inside-quotation-p (start end)
   "Return non-nil if END falls within a double quotation from START."
@@ -111,9 +112,16 @@
                     (forward-sentence)
 
 		    ;; Avoid breaking paragraphs inside quotations.
-		    (while (and (< (point) end)
-				(cpj/inside-quotation-p start (point)))
-		      (forward-sentence))
+		    ;; Fall back to the original sentence boundary if
+		    ;; malformed quotation marks prevent a suitable break.
+		    (let ((candidate (point)))
+		      (while (and (< (point) end)
+				  (cpj/inside-quotation-p start (point)))
+			(forward-sentence))
+		      (when (and (< candidate end)
+				 (>= (point) end)
+				 (cpj/inside-quotation-p start end))
+			(goto-char candidate)))
 
 		    (if (< (point) end)
                         (progn

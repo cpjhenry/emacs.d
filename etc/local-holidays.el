@@ -212,6 +212,10 @@ and related calendar references."
 
    holiday-christian-holidays
    '((holiday-easter-etc)
+     ;(holiday-easter-etc -42 "First Sunday of Lent")
+     ;(holiday-easter-etc -35 "Second Sunday of Lent")
+     ;(holiday-easter-etc -28 "Third Sunday of Lent")
+     (holiday-easter-etc -21 "Mothering Sunday")
      (holiday-easter-etc 1 "Easter Monday")
      (holiday-fixed 12 24 "Christmas Eve")
      (holiday-fixed 12 25 "Christmas")
@@ -395,4 +399,4 @@ and related calendar references."
 ; LocalWords:  bahai Deepavali Kartik Amavasya panchang दीपावली Iyyar
 ; LocalWords:  Jayanti Tamuz Tishrei Cheshvan Sh'vat amavasya Kartika
 ; LocalWords:  HaShanah Shemini Atzeret Simchat Hanyi Bahá’Í 寒衣
-; LocalWords:  Croagh
+; LocalWords:  Croagh easter

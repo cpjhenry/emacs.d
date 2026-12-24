@@ -408,7 +408,7 @@ When EXTENDED is non-nil, use the unabbreviated form."
   "Return a compact French Republican date label."
   (if (= month 13)
       (format "%d jour compl." day)
-    (format "%d %s"
+    (format "%2d %s"
             day
             (aref calendar-french-month-name-array
                   (1- month)))))

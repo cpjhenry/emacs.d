@@ -12,6 +12,8 @@
 ;;   existing package functions, usually preserving the original
 ;;   intent while changing behaviour, interactivity, or presentation.
 
+;; Packaging tools:
+
 ;; cpj/elisp-header
 ;; cpj/elisp-footer
 ;; cpj/package-metadata
@@ -45,8 +47,7 @@
 (defconst emacs-31-p (>= emacs-major-version 31) "Non-nil when running Emacs 31 or newer.")
 (defconst emacs-32-p (>= emacs-major-version 32) "Non-nil when running Emacs 32 or newer.")
 
-(defvar cpj/init-loading-incomplete t
-  "Non-nil while init.el is still loading.")
+(defvar cpj/init-loading-incomplete t "Non-nil while init.el is still loading.")
 
 (when (bound-and-true-p ns-emacs-plus-version)
   (message "• Emacs Plus %s" ns-emacs-plus-version))
@@ -67,7 +68,8 @@
 	  mac-right-command-modifier 'alt ; Alt
 	  mac-right-option-modifier nil); pass-thru
 
-  ;; suppress mac frame refocus
+  ;; Setting this in early-init.el prevents initial frame maximization
+  ;; on macOS, despite the frame reporting itself as maximized.
   (setq ns-use-native-fullscreen nil)
 
   (keymap-global-set "s-c" 'ns-copy-including-secondary)	; ⌘-c = Copy
@@ -93,8 +95,8 @@
   (keymap-set key-translation-map "s-2" "C-x 2")
   (keymap-set key-translation-map "s-3" "C-x 3")
 
-  (dolist (key '("s-C" "s-D" "s-d" "s-e" "s-F" "s-f" "s-g" "s-j" "s-L"
-		 "s-M" "s-m" "s-n" "s-p" "s-q" "s-t" "s-^" "s-&" "s-|"
+  (dolist (key '("s-C" "s-D" "s-d" "s-e" "s-F" "s-g" "s-j" "s-L" "s-M"
+		 "s-m" "s-n" "s-p" "s-q" "s-t" "s-^" "s-&" "s-|"
 		 "s-;" "s-:" "s-'"))
     (keymap-global-unset key))
 
@@ -121,16 +123,13 @@
   (keymap-set key-translation-map "A-k"       "s-k")
 
   ;; Emojis
-  (easy-menu-add-item global-map '(menu-bar edit) ["Emoji & Symbols"
-						   ns-do-show-character-palette
-						   :help "Show macOS Character Palette."
-						   :visible (eq window-system 'ns)])
-
-  ;; Font
-  (add-to-list 'default-frame-alist '(font . "Inconsolata 23")))
+  (easy-menu-add-item global-map '(menu-bar edit)
+		      ["Emoji & Symbols"
+		       ns-do-show-character-palette
+		       :help "Show macOS Character Palette."
+		       :visible (eq window-system 'ns)]))
 
 (when gnu-linux-p
-  (add-to-list 'default-frame-alist '(font . "Monospace 17"))
   (message "→ Running on GNU/Linux."))
 
 (when windows-p
@@ -139,9 +138,6 @@
   (keymap-global-set "<f11>" 'toggle-frame-maximized)
   (defalias 'restart-emacs 'save-buffers-kill-terminal)
 
-  (add-to-list 'default-frame-alist '(font . "Consolas 12"))
-  (menu-bar-mode 1)
-  (toggle-frame-maximized)
   (message "→ Running on Windows."))
 
 ;;; Initialize package manager
@@ -162,8 +158,7 @@
   :ensure nil
   :custom
   (use-package-always-ensure t)
-  (use-package-compute-statistics t)
-  (use-package-verbose t))
+  (use-package-compute-statistics t))
 
 
 ;;; settings
@@ -195,7 +190,8 @@
 	inhibit-startup-message t ; 'About Emacs'
 	inhibit-startup-buffer-menu t ; Don't show *Buffer list*
 	initial-scratch-message nil ; Makes *scratch* empty
-	isearch-allow-scroll t
+	isearch-allow-motion t
+	isearch-allow-scroll 'unlimited
 	kill-do-not-save-duplicates t
 	kill-read-only-ok t
 	kill-ring-max 512
@@ -219,6 +215,7 @@
 	set-mark-command-repeat-pop t ; repeating C-SPC after popping mark pops it again
 	shell-kill-buffer-on-exit t
 	show-paren-style 'parenthesis
+	show-paren-not-in-comments-or-strings 'all
 	show-paren-when-point-inside-paren t
 	show-paren-when-point-in-periphery t
 	time-stamp-start "[Tt]ime-stamp:[ \t]+\\\\?[\"<]+"
@@ -606,7 +603,9 @@
 	mode-line-compact nil
 	mode-line-position (list mode-line-percent-position " " "(%l,%C)")
 	mode-line-right-align-edge 'right-fringe)
-(if emacs-30-p (setopt project-mode-line t))
+(when emacs-30-p
+  (require 'project)
+  (setopt project-mode-line t))
 
 (column-number-mode)
 ;(display-battery-mode)
@@ -2161,9 +2160,11 @@ Preserve Org links and report the number of fractions replaced."
   :bind (("C-c a" . my/org-agenda-list)
          :map org-agenda-mode-map
          ("q" . org-agenda-exit)
-	 ("RET" . cpj/org-agenda-return))
+	 ("RET" . cpj/org-agenda-return)
+	 ("C-c a" . org-agenda))
   :hook ((org-agenda-finalize . cpj/org-agenda-register-diary-buffer)
 	 (org-agenda-finalize . cpj/org-agenda-set-header)
+	 (org-agenda-finalize . cpj/org-agenda-superscript-birthdays)
 	 (org-agenda-mode . hl-line-mode))
   :custom
   (org-agenda-include-diary t)
@@ -2184,6 +2185,14 @@ Preserve Org links and report the number of fractions replaced."
      (todo . " %i %-12:c")
      (tags . " %i %-12:c")
      (search . " %i %-12:c")))
+
+  ;; sorting
+  (org-agenda-cmp-user-defined #'cpj/org-agenda-birthdays-last)
+  (org-agenda-sorting-strategy
+   '((agenda user-defined-up habit-down time-up urgency-down category-keep)
+     (todo urgency-down category-keep)
+     (tags urgency-down category-keep)
+     (search category-keep)))
 
   :config
   ;; Normalize the face for previously scheduled items.
@@ -2949,6 +2958,7 @@ Preserve Org links and report the number of fractions replaced."
 
 (setq cpj/init-loading-incomplete nil)
 (message "✓ Init file loaded completely.")
+
 ;;; init.el ends here
 
 ;;=================================================================================

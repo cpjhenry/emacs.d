@@ -24,28 +24,40 @@
 
 ;;;; Frame appearance
 
-;; Use an undecorated maximized frame from the beginning.
-(add-to-list 'default-frame-alist '(undecorated . t))
-
-(when (eq system-type 'darwin)
-  (add-to-list 'default-frame-alist '(fullscreen . maximized)))
-
-;; Prevent the glimpse of unstyled Emacs by disabling these UI elements early.
-(when (fboundp 'menu-bar-mode)
-  (menu-bar-mode -1))
-(when (fboundp 'tool-bar-mode)
-  (tool-bar-mode -1))
-(when (fboundp 'scroll-bar-mode)
-  (scroll-bar-mode -1))
-(when (fboundp 'horizontal-scroll-bar-mode)
-  (horizontal-scroll-bar-mode -1))
-
-;; Resizing the Emacs frame can be a terribly expensive part of changing the
-;; font.  Inhibiting implied resize can noticeably reduce startup time.
+;; Inhibit implicit frame resizing when changing fonts.
 (setq frame-inhibit-implied-resize t)
 
-;; Avoid expensive font-cache compaction during startup.
+;; Avoid expensive font-cache compaction.
 (setq inhibit-compacting-font-caches t)
+
+;; Use undecorated frames.
+(add-to-list 'default-frame-alist '(undecorated . t))
+
+;; Establish platform-specific fonts and geometry before frame creation.
+(pcase system-type
+  ('darwin
+   (add-to-list 'default-frame-alist '(font . "Inconsolata 23"))
+   (add-to-list 'default-frame-alist '(fullscreen . maximized)))
+
+  ('gnu/linux
+   (add-to-list 'default-frame-alist '(font . "Monospace 17")))
+
+  ('windows-nt
+   (add-to-list 'default-frame-alist '(font . "Consolas 12"))
+   (add-to-list 'default-frame-alist '(fullscreen . maximized))))
+
+;; Suppress unwanted UI elements before frame creation.
+(when (fboundp 'menu-bar-mode)
+  (menu-bar-mode (if (eq system-type 'windows-nt) 1 -1)))
+
+(when (fboundp 'tool-bar-mode)
+  (tool-bar-mode -1))
+
+(when (fboundp 'scroll-bar-mode)
+  (scroll-bar-mode -1))
+
+(when (fboundp 'horizontal-scroll-bar-mode)
+  (horizontal-scroll-bar-mode -1))
 
 ;;;; Native compilation
 
