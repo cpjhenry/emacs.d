@@ -68,8 +68,6 @@
 	  mac-right-command-modifier 'alt ; Alt
 	  mac-right-option-modifier nil); pass-thru
 
-  ;; Setting this in early-init.el prevents initial frame maximization
-  ;; on macOS, despite the frame reporting itself as maximized.
   (setq ns-use-native-fullscreen nil)
 
   (keymap-global-set "s-c" 'ns-copy-including-secondary)	; ⌘-c = Copy
