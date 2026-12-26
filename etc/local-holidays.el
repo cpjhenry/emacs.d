@@ -78,7 +78,7 @@
 (defvar holiday-hindu-holidays)
 (defvar holiday-discordian-observances)
 
-(message "→ Setting holidays and time defaults.")
+(message "→ holidays and time defaults.")
 
 ;;; Local spelling and selection overrides
 

@@ -1,3 +1,8 @@
+;;; gnus-functions.el --- Gnus functions -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;;; Code:
 (defun cpj/gnus-export-newsrc ()
   "Export subscribed NNTP groups to ~/.newsrc."
   (interactive)
@@ -19,3 +24,7 @@
           (insert group ":\n")))
       (message "Exported %d NNTP groups to ~/.newsrc"
                (length groups)))))
+
+(provide 'gnus-functions)
+
+;;; gnus-functions.el ends here

@@ -1,4 +1,5 @@
 ;;; org-functions.el --- Org functions -*- lexical-binding: t; -*-
+
 ;;; Commentary:
 
 ;;; Code:
@@ -710,6 +711,7 @@ If DEST, a buffer, is provided, insert the markup there."
       (user-error "Pandoc conversion failed"))))
 
 (provide 'org-functions)
+
 ;;; org-functions.el ends here
 
 ; LocalWords:  http pandoc mmd metadown metaup Org's printf href uref
