@@ -46,6 +46,21 @@
 ;; This package reflects a "do what I mean" editing style, favouring
 ;; safe cleanup operations over aggressive reformatting.
 
+;; Related org tools:
+
+;; The `normalize-text-org-unfill' command removes hard line breaks
+;; within Org prose paragraphs, allowing visual-line-mode to wrap text
+;; according to the available window width.
+;;
+;; The command operates on the active region, or the entire buffer
+;; when no region is active.  It uses the Org element parser to
+;; distinguish prose paragraphs from structural elements, preserving
+;; headings, metadata, properties, tables, source blocks, drawers,
+;; and paragraphs containing explicit Org line breaks.
+;;
+;; Unlike general-purpose unfill commands, it respects the structure
+;; of an Org document.
+
 ;;; Code:
 
 (require 'cl-lib)
@@ -254,6 +269,55 @@ Return the number of replacements made."
                  count
                  (if (= count 1) "" "s")))))
     count))
+
+(defun normalize-text-org-unfill (beg end)
+  "Unfill Org prose paragraphs in the active region or buffer.
+Preserve other Org elements and skip paragraphs containing
+explicit line breaks."
+  (interactive
+   (if (use-region-p)
+       (list (region-beginning) (region-end))
+     (list (point-min) (point-max))))
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Not an Org buffer"))
+  (require 'org-element)
+  (let ((fill-column most-positive-fixnum))
+    (atomic-change-group
+      (save-excursion
+        (dolist
+            (pos
+             (reverse
+              (org-element-map (org-element-parse-buffer)
+                  'paragraph
+                (lambda (p)
+                  (let ((start (org-element-property
+                                :contents-begin p))
+                        (finish (org-element-property
+                                 :contents-end p)))
+                    (when (and start finish
+                               (>= start beg)
+                               (<= finish end)
+                               (not (org-element-lineage
+                                     p '(drawer property-drawer)))
+                               (not (org-element-map
+                                     p 'line-break #'identity nil t)))
+                      start))))))
+          (goto-char pos)
+          (org-fill-paragraph nil nil))))))
+
+(defun normalize-text-org-unfill-dwim ()
+  "Unfill the active region or current Org paragraph."
+  (interactive)
+  (require 'org-element)
+  (if (use-region-p)
+      (normalize-text-org-unfill
+       (region-beginning) (region-end))
+    (let ((p (org-element-lineage
+              (org-element-context) '(paragraph) t)))
+      (when p
+        (normalize-text-org-unfill
+         (org-element-property :contents-begin p)
+         (org-element-property :contents-end p))))))
 
 (provide 'normalize-text)
 

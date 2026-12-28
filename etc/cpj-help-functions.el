@@ -2,26 +2,9 @@
 ;;; commentary:
 
 ;;; code:
-(require 'kf-library "~/.emacs.d/opt/kf-library")
+(require 'kf-library)
 
 (defconst my/emacs-help "EMACS
-
-|-----+----------------+----+------------+----+----+-----+----+----|
-| Key | no mod         | Em | S          | C  | M  | C-M | s  | A  |
-|-----+----------------+----+------------+----+----+-----+----+----|
-| F1  | help           | Y  | emacs-help | -- | -- | --  | -- | -- |
-| F2  | 2C             | Y  | shortdoc   | -- | -- | --  | -- | -- |
-| F3  | macro          | Y  | --         | -- | -- | --  | -- | -- |
-| F4  | end macro      | Y  | --         | -- | -- | --  | -- | -- |
-| F5  | deadgrep       |    | --         | -- | -- | --  | -- | -- |
-| F6  | fill-column    |    | --         | -- | -- | --  | -- | -- |
-| F7  | jinx           |    | --         | -- | -- | --  | -- | -- |
-| F8  | list-bookmarks |    | --         | -- | -- | --  | -- | -- |
-| F9  | shortcuts      |    | --         | -- | -- | --  | -- | -- |
-| F10 | menu-bar       | Y  | --         | -- | -- | --  | -- | -- |
-| F11 | fullscreen     | Y  | --         | -- | -- | --  | -- | -- |
-| F12 | list-buffers   |    | --         | -- | -- | --  | -- | -- |
-|-----+----------------+----+------------+----+----+-----+----+----|
 
 <ROPT>-…	   			MacOS alt keys
 C-x 8 …					Emacs alt keys
@@ -96,7 +79,7 @@ C-c TAB					toggle table column width
 \f
 Calendar
 
-C-<spc> ... M-=			number of days between mark and point")
+C-<spc> ... M-=			number of days between mark and point" "Emacs help")
 (kf-gen-displayer my/emacs-help "Display Emacs help." "*Emacs cheat-sheet*")
 
 (defconst cpj/vt-escapes "vt sequences:
@@ -115,7 +98,7 @@ C-<spc> ... M-=			number of days between mark and point")
 <esc>[12~   - F2       <esc>[27~   -
 <esc>[13~   - F3       <esc>[28~   - F15
 <esc>[14~   - F4       <esc>[29~   - F16
-<esc>[15~   - F5       <esc>[30~   -")
+<esc>[15~   - F5       <esc>[30~   -" "vt terminal escape sequences")
 
 (kf-gen-displayer cpj/vt-escapes "Display vt terminal escape sequences." "*vt sequences*")
 
@@ -157,7 +140,7 @@ C-M-/			dabbrev-completion
 C-M-;			eval-region
 
 C-M-S-l			recenter-other-window
-C-M-S-v			scroll-other-window-down")
+C-M-S-v			scroll-other-window-down" "C-M key bindings")
 
 (kf-gen-displayer cpj/cm-keys "C-M key bindings" "*C-M keys*")
 
@@ -197,7 +180,8 @@ C-M-S-v			scroll-other-window-down")
     --------------------------      --------------------------      --------------------------
                                                                     Xtra
                                                                     Mo  Tu  We  Th  Fr  Sa  Su
-                                                                     1   2   3   4   5   6   7")
+                                                                     1   2   3   4   5   6   7"
+  "Hanke-Henry Permanent Calendar")
 
 (kf-gen-displayer cpj/Hanke-Henry "Display Hanke-Henry Permanent Calendar." "*HHPC*")
 
@@ -248,7 +232,7 @@ pound, or 5 shillings, or 60 (old) pence.
 
 A common slang term for the pound unit is 'quid' (singular and plural).
 The term may have come from Latin quid via the common phrase quid pro
-quo, literally, 'what for what'.")
+quo, literally, 'what for what'." "British and Canadian Currency")
 
 (kf-gen-displayer cpj/british-currency "British and Canadian Currency." "*currency*")
 
@@ -278,7 +262,7 @@ MASS												TROY WEIGHTS
 437.5 grains		=	1 ounce						24 grains			=	1 pennyweight
 16 ounces			=	1 pound (7000 grains)		20 pennyweights		=	1 ounce (480 grains)
 14 pounds			=	1 stone						12 ounces			=	1 pound (5760 grains)
-8 stones (112 lbs)	=	1 hundredweight [cwt] (UK)
+8 stones (112 lbs.)	=	1 hundredweight [cwt] (UK)
 100 pounds			=	1 hundredweight [cwt] (US)
 20 cwt				=	1 ton (2240 pounds) (UK)
 20 cwt				=	1 ton (2000 pounds) (US)
@@ -358,7 +342,7 @@ CANADIAN MEASUREMENTS
 | wineglass     | wgf    |        |            |        | 2 fl oz    |  59 ml |
 | teacup (gill) | tcf    |        | 5 fl oz    | 142 ml | 4 fl oz    | 118 ml |
 | shot          | jig    |        | 1.5 fl oz  |  43 ml | 1.5 fl oz  |  44 ml |
-")
+" "Units of measurement")
 
 (kf-gen-displayer cpj/measurements "Units of measurement." "*measurements*")
 
@@ -394,7 +378,7 @@ CANADIAN MEASUREMENTS
 33   Emergency                         94   Clear from blockade
 35   Major crime alert                 95   Person believed dangerous
 36   Correct time                      98   Confidential message(s)
-38   Investigation alert               100  Bomb threat")
+38   Investigation alert               100  Bomb threat" "10 Codes")
 
 (kf-gen-displayer cpj/tencodes "Ten-codes" "*Ten-codes*")
 
@@ -428,49 +412,120 @@ CANADIAN MEASUREMENTS
 A wire signal is a brevity code used by telegraphers to save time and cost when sending long
 messages. The best-known code was the 92 Code adopted by Western Union in 1859. The code was
 designed to reduce bandwidth consumption over telegraph lines, thus speeding transmissions by
-using a numerical code system for frequently used phrases.")
+using a numerical code system for frequently used phrases." "The 92 Brevity Code")
 
 (kf-gen-displayer cpj/ninetwo "92 Code" "*92 CODE*")
 
 (defconst cpj/qdays "Quarter / Cross-Quarter / Scottish Quarter Days
 
- 2 Feb  Candlemas	(+1/4 Sc.1/4)
-25 Mar  Lady Day	(1/4)
- 1 May  May Day		(+1/4)
-15 May  Whitsun		(Sc.1/4)
-24 Jun  Quarter Day (1/4)
- 1 Aug  Lammas		(+1/4 Sc.1/4)
-29 Sep  Michaelmas	(1/4)
- 1 Nov  All Saints' (+1/4)
-11 Nov  Martinmas	(Sc.1/4)
-25 Dec  Quarter Day (1/4)"
-  "The Quarter, Cross-Quarter, and Scottish Quarter Days.")
+| Date   | Day         | England | Scotland |
+|--------+-------------+---------+----------|
+| 2  Feb | Candlemas   | +1/4    | 1/4      |
+| 25 Mar | Lady Day    | 1/4     |          |
+| 1  May | May Day     | +1/4    |          |
+| 15 May | Whitsun     |         | 1/4      |
+| 24 Jun | Quarter Day | 1/4     |          |
+| 1  Aug | Lammas      | +1/4    | 1/4      |
+| 29 Sep | Michaelmas  | 1/4     |          |
+| 1  Nov | All Saints' | +1/4    |          |
+| 11 Nov | Martinmas   |         | 1/4      |
+| 25 Dec | Quarter Day | 1/4     |          |
+" "The Quarter, Cross-Quarter, and Scottish Quarter Days.")
 
 (kf-gen-displayer cpj/qdays "Quarter Days." "*Quarter Days*")
 
 (defconst cpj/chol "Holidays in China
 
-Spring Festival 春节          Chinese New Year
-Lantern Festival 元宵节       Last Day of New Year's Celebration
-Qingming Festival 清明节      Tomb-Sweeping Day
-Dragon Boat Festival 端午节   Double Five; good luck
-Double Seven Festival 七夕节  Chinese Valentine's Day
-Mid-Autumn Festival 中秋节    Chinese Thanksgiving
-Ghost Festival 中元节         Chinese All Hallows' Eve
-Double Nine Festival 重阳节   Chongyang; drive away danger"
-  "Holidays in China.")
+| Festival                     | Meaning                            |
+|------------------------------+------------------------------------|
+| Spring Festival 春节         | Chinese New Year                   |
+| Lantern Festival 元宵节      | Last Day of New Year's Celebration |
+| Qingming Festival 清明节     | Tomb-Sweeping Day                  |
+| Dragon Boat Festival 端午节  | Double Five; good luck             |
+| Double Seven Festival 七夕节 | Chinese Valentine's Day            |
+| Mid-Autumn Festival 中秋节   | Chinese Thanksgiving               |
+| Ghost Festival 中元节        | Chinese All Hallows' Eve           |
+| Double Nine Festival 重阳节  | Chongyang; drive away danger       |
+" "Holidays in China.")
 
 (kf-gen-displayer cpj/chol "Holidays in China." "*Holidays in China*")
+
+
+;;; auto-generate function key table
+
+(defvar my/function-key-labels
+  '((kmacro-start-macro-or-insert-counter	.	"start-macro")
+    (kmacro-end-or-call-macro				.	"end-macro")
+	(toggle-frame-fullscreen				.	"fullscreen")
+    (toggle-fill-column-center				.	"fill-column-center")
+    (my/jinx-correct-all					.	"jinx")
+    (help-command							.	"help")
+    (2C-command								.	"2C"))
+  "Abbreviated command names for the function-key reference.")
+
+(defun my/function-keys ()
+  "Display effective function-key bindings for the current buffer.
+The \"Emacs\" column identifies unchanged Emacs 31 default bindings."
+  (interactive)
+  (let ((source (buffer-name))
+        (stock '((1  . help-command)
+                 (2  . 2C-command)
+                 (3  . kmacro-start-macro-or-insert-counter)
+                 (4  . kmacro-end-or-call-macro)
+                 (10 . menu-bar-open)
+                 (11 . toggle-frame-fullscreen)))
+        rows)
+    (dotimes (i 12)
+      (let* ((n (1+ i))
+             (keys
+              (mapcar
+               (lambda (mod)
+                 (key-binding (kbd (format "%s<f%d>" mod n))))
+               '("" "S-" "C-" "M-" "C-M-" "s-" "A-")))
+             (labels
+              (mapcar
+               (lambda (binding)
+                 (cond
+                  ((null binding) "--")
+                  ((symbolp binding)
+                   (or (alist-get binding my/function-key-labels)
+                       (symbol-name binding)))
+                  ((keymapp binding) "prefix")
+                  ((functionp binding) "lambda")
+                  (t "macro")))
+               keys)))
+        (push (format "| F%d | %s | %s | %s |\n"
+                      n (car labels)
+                      (if (and (car keys)
+                               (eq (car keys) (alist-get n stock)))
+                          "Y" "")
+                      (string-join (cdr labels) " | "))
+              rows)))
+    (require 'org-table)
+    (with-help-window "*Function Keys*"
+      (princ (format "Function keys in %s\n\n" source))
+      (princ
+       (with-temp-buffer
+         (insert "|-\n"
+                 "| Key | no mod | Emacs | S | C | M | C-M | s | A |\n"
+                 "|-\n")
+         (mapc #'insert (nreverse rows))
+         (insert "|-\n")
+         (goto-char (point-min))
+         (org-table-align)
+         (buffer-string))))))
+
+(provide 'cpj-help-functions)
 
 ;;; cpj-help-functions.el ends here
 
 ;; Local Variables:
 ;; tab-width: 4
 ;; eval: (orgtbl-mode 1)
-;; before-save-hook: (elisp-check-literal-form-feeds)
+;; write-contents-functions: (elisp-check-literal-form-feeds)
 ;; End:
 
 ; LocalWords:  kf un sexp esc PgUp PgDn isearch dabbrev eval Su Xtra
 ; LocalWords:  denarius Benedetto ˈɡɪni gn gns drachm drachms nau Req
 ; LocalWords:  elisp 春节 元宵节 清明节 端午节 七夕节 中秋节 中元节
-; LocalWords:  重阳节 Chongyang orgtbl
+; LocalWords:  重阳节 Chongyang orgtbl center lbs

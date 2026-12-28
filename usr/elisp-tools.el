@@ -7,12 +7,18 @@
 ;; delimiters. Form-feeds intended as string data should be written
 ;; as \f.
 ;;
-;; Files that should check for accidental literal form-feeds before
-;; saving may use:
+;; Files that should check for accidental literal form-feeds inside
+;; strings before saving may use:
 ;;
 ;;   Local Variables:
-;;   before-save-hook: (elisp-check-literal-form-feeds)
+;;   write-contents-functions: (elisp-check-literal-form-feeds)
 ;;   End:
+;;
+;; Use `write-contents-functions' rather than `before-save-hook',
+;; as the latter demotes errors and permits saving to proceed.
+;; The checker signals a user-error when an offending character
+;; is found, aborting the save and leaving the buffer modified.
+;; It must return nil on success to permit normal file saving.
 ;;
 ;; Documentation-spacing cleanup normalizes repeated prose spaces in
 ;; Commentary sections and docstrings while preserving structural
@@ -54,7 +60,8 @@
     (call-interactively #'elisp-eval-region-or-buffer)))
 
 (defun elisp-check-literal-form-feeds ()
-  "Signal an error for literal form-feeds occurring inside strings."
+  "Signal an error for literal form-feeds occurring inside strings.
+Return nil otherwise, permitting normal file saving."
   (interactive)
   (save-excursion
     (save-restriction
@@ -62,7 +69,7 @@
       (goto-char (point-min))
       (while (search-forward "\f" nil t)
         (let ((pos (1- (point))))
-          (when (nth 3 (parse-partial-sexp (point-min) pos))
+          (when (nth 3 (save-excursion (syntax-ppss pos)))
             (user-error
              "Literal ^L inside string at line %d; use \\f instead"
              (line-number-at-pos pos))))))))

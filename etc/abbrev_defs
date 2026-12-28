@@ -7,6 +7,7 @@
 
 (define-abbrev-table 'global-abbrev-table
   '(
+    ("ath" "ACK! THBBFT!" nil :count 0)
     ("spd" "Salutem plurimam dicit." nil :count 3)
     ("sqpd" "Salutem quam plurimam dicit." nil :count 0)
     ("svbe" "Si vales, bene est; ego valeo." nil :count 5)

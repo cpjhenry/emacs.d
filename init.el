@@ -538,8 +538,45 @@
                 :around #'my/kf-display-with-form-feed-st)))
 
 ;; help screens
-(require 'kf-library)
-(load "cpj-help-functions" nil 'nomessage)
+(use-package kf-library
+  :ensure nil
+  :commands
+  (kf-ascii
+   kf-checkbox
+   kf-datetime-formats
+   kf-debian-help
+   kf-git-help
+   kf-gnupg-help
+   kf-gnus-help
+   kf-gpg-help
+   kf-grep-help
+   kf-insert-date
+   kf-latex-help
+   kf-latin-abbreviation-help
+   kf-markdown-help
+   kf-org-mode-help
+   kf-principl-help
+   kf-radio-alphabet
+   kf-reverse-lines-region
+   kf-reverse-words
+   kf-ssh-help
+   kf-stellar-statistics))
+
+(use-package cpj-help-functions
+  :ensure nil
+  :commands
+  (cpj/vt-escapes
+   cpj/cm-keys
+   cpj/Hanke-Henry
+   cpj/british-currency
+   cpj/measurements
+   cpj/tencodes
+   cpj/ninetwo
+   cpj/qdays
+   cpj/chol)
+  :bind
+  (("C-<f1>" . my/function-keys)
+   ("S-<f1>" . my/emacs-help)))
 
 ;; Comment continuation
 (keymap-set emacs-lisp-mode-map "S-<return>" #'default-indent-new-line)
@@ -584,30 +621,59 @@
 
 ;;; modeline
 (message "→ modeline.")
-(require 'battery)
 
 (use-package doom-modeline
-  :custom (doom-modeline-column-zero-based nil)
+  :custom
+  (doom-modeline-always-visible-segments
+   '(buffer-position word-count))
+  (doom-modeline-battery nil)
+  (doom-modeline-buffer-encoding 'nondefault)
+  (doom-modeline-column-zero-based nil)
+  (doom-modeline-continuous-word-count-modes
+   '(markdown-mode gfm-mode org-mode text-mode))
   (doom-modeline-enable-word-count t)
-  (doom-modeline-continuous-word-count-modes '(markdown-mode gfm-mode org-mode text-mode))
+  (doom-modeline-hud t)
   (doom-modeline-icon nil)
-  (doom-modeline-project-name nil)
+  (doom-modeline-position-column-line-format '("(%l,%c)"))
+  (doom-modeline-project-name t)
+  (doom-modeline-selection-info t)
   (doom-modeline-time-icon nil)
-  :hook (after-init . doom-modeline-mode))
+  (doom-modeline-total-line-number nil)
+  (doom-modeline-window-width-limit 65)
+  :hook
+  (after-init . doom-modeline-mode)
+  (prog-mode . (lambda () (setq-local doom-modeline-indent-info t)))
+  :config
+  (when (eq system-type 'darwin)
+    (defun my/doom-modeline-fullscreen-time-p ()
+      "Display the modeline clock only in fullscreen mode."
+      (memq (frame-parameter nil 'fullscreen)
+            '(fullboth fullscreen)))
 
-(setopt	battery-mode-line-format "%p%% "
-	display-time-24hr-format t
-	display-time-default-load-average nil
-	mode-line-compact nil
-	mode-line-position (list mode-line-percent-position " " "(%l,%C)")
-	mode-line-right-align-edge 'right-fringe)
-(when emacs-30-p
-  (require 'project)
-  (setopt project-mode-line t))
+    (advice-add 'doom-modeline-segment--time
+                :before-while #'my/doom-modeline-fullscreen-time-p)))
 
-(column-number-mode)
-;(display-battery-mode)
-;(display-time-mode)
+(use-package battery
+  :ensure nil
+  :if natasha-p
+  :defer 5
+  :custom
+  (battery-mode-line-format "%p%%")
+  (battery-update-interval 60)
+  :config
+  (defun my/battery-on-battery-only (data)
+    "Suppress battery information when running on external power."
+    (unless (equal (alist-get ?L data) "Battery")
+      (setq battery-mode-line-string "")))
+
+  (add-hook 'battery-update-functions #'my/battery-on-battery-only)
+  (display-battery-mode 1))
+
+(setopt display-time-24hr-format t
+        display-time-default-load-average nil
+        mode-line-right-align-edge 'right-fringe)
+
+(column-number-mode 1)
 
 ;; New mail notification
 
@@ -828,6 +894,7 @@
                   (name . "\\.text")))
       ("Markdown" (or (name . "\\.md")
                       (name . "\\.ronn")))
+      ("Gemtext" (mode . gemtext-mode))
       ("Org"  (name . "\\.org"))
       ("Planner" (or (mode . calendar-mode)
                      (mode . diary-mode)
@@ -1063,7 +1130,7 @@
 ;;; Weather
 (use-package weather-alert
   :ensure nil
-  :commands (wx wx-alert))
+  :commands (wx wx-alert wx-location))
 
 (use-package sparkweather
   :after calendar
@@ -1331,7 +1398,10 @@
 (use-package normalize-text ; usr/
   :ensure nil
   :bind (:map text-mode-map
-              ("C-c x n" . normalize-text-dwim)))
+              ("C-c x n" . normalize-text-dwim)
+         :map org-mode-map
+              ("M-q"     . normalize-text-org-unfill-dwim)
+              ("C-c x u" . normalize-text-org-unfill)))
 
 (use-package number-lines ; usr/
   :ensure nil
@@ -1485,11 +1555,10 @@
 	  ("M-p" . nil)
 	  ("C-x x p" . markdown-preview-file)
 	  ("C-x x o" . markdown-convert-buffer-to-org))
-  :mode	(("README\\.md\\'" . gfm-mode)
-	 ("\\.md\\'" . markdown-mode)
-	 ("\\.markdown\\'" . markdown-mode)
-	 ;("\\.gmi\\'" . markdown-mode)
-	 ("\\.ronn\\'" . markdown-mode))
+    :mode (("\\.md\\'" . markdown-mode)
+         ("\\.markdown\\'" . markdown-mode)
+         ("\\.ronn\\'" . markdown-mode)
+         ("README\\.md\\'" . gfm-mode))
   :commands (markdown-mode
 	     gfm-mode
 	     markdown-preview)
@@ -1505,9 +1574,13 @@
   (keymap-unset markdown-mode-map "C-c"))
 
 ;; Gemtext
-(use-package cpj-gemtext
+(use-package gemtext-mode ; usr/
   :ensure nil
-  :mode ("\\.\\(gmi\\|gemini\\)\\'" . cpj/gemtext-mode))
+  :commands (gemtext-normalize-links
+             gemtext-typography-buffer
+             gemtext-typography-dwim
+             gemtext-lint)
+  :mode ("\\.\\(gmi\\|gemini\\)\\'" . gemtext-mode))
 
 (use-package kaun ; usr/
   :ensure nil
@@ -2818,7 +2891,6 @@ Preserve Org links and report the number of fractions replaced."
 (keymap-global-set "C-`"	'scratch-buffer)
 (keymap-global-set "C-<escape>"	'cpj/iterm)
 
-(keymap-global-set "S-<f1>"	'my/emacs-help)
 (keymap-global-set "S-<f2>"	'shortdoc)
 
 (keymap-global-set "C-M-;"	'my/eval-region)
@@ -2946,7 +3018,7 @@ Preserve Org links and report the number of fractions replaced."
            (truncate-lines . t)
            (cpj/org-sort-after-capture . t)
            (before-save-hook . (my/org-sort))
-           (before-save-hook . (elisp-check-literal-form-feeds))
+	   (write-contents-functions . (elisp-check-literal-form-feeds))
            (flymake-mode . nil)
            (org-comment-placeholder-mode . nil)
            (org-hide-inline-footnotes-mode . nil)

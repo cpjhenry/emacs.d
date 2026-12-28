@@ -61,6 +61,20 @@
 (defconst weather-alert--maritime-url
   "https://www.weather.gc.ca/marine/marine_bulletins_e.html?Bulletin=fqcn13.cwto")
 
+(defcustom weather-alert-locations
+  '(("Ottawa"  "45.403_-75.687" "onrm104"
+     ("Eastern Lake Ontario" "Lake Ontario"))
+    ("Windsor" "42.314_-83.036" "onrm26"
+     ("Lake St. Clair" "Western Lake Erie")))
+  "Known weather locations.
+Each entry contains the city, forecast code, alert region code
+and a list of preferred waterways."
+  :type '(repeat
+          (list (string :tag "City")
+                (string :tag "Forecast code")
+                (string :tag "Alert region")
+                (repeat (string :tag "Waterway")))))
+
 (define-derived-mode weather-alert-mode special-mode "Weather"
   "Major mode for Environment Canada weather reports."
   (visual-line-mode 1)
@@ -374,37 +388,40 @@
 
 (defun weather-alert--alert-line-p (line)
   "Return non-nil when LINE should be kept in a full alert."
-  (not
-   (seq-some
-    (lambda (regexp)
-      (string-match-p regexp line))
-    '("\\`Alerts for:"
-      "\\`City of Ottawa\\'"
-      "\\`Weather Alerts for:"
-      "\\`In effect for:\\'"
-      "\\`.*\$begin:math:text$\?\:Advisory\\\\\|Statement\\\\\|Watch\\\\\|Warning\\$end:math:text$.*in effect for:"
-      "\\`.*\\(?:Advisory\\|Statement\\|Watch\\|Warning\\).*ended for:"
-      "\\`Please continue to monitor"
-      "\\`For more information:"
-      "\\`https?://"
-      "\\`Regional ATOM"
-      "\\`ontario\\.ca"
-      "\\`twitter\\.com"
-      "\\`For road conditions"
-      "tweet reports"
-      "#ONStorm"
-      "\\`ONstorm@ec\\.gc\\.ca"
-      "\\`Ottawa North -"
-      "\\`getprepared\\.gc\\.ca\\.?\\'"
-      "grey icon"
-      "\\`Yellow Warnings\\'"
-      "yellow icon"
-      "\\`Orange Warnings\\'"
-      "orange icon"
-      "\\`Red Warnings\\'"
-      "red icon"
-      "\\`For more information about the alerting program"
-      "\\`Colour-coded Weather Alerts"))))
+  (let ((case-fold-search t)
+        (city (regexp-quote weather-alert-city)))
+    (not
+     (seq-some
+      (lambda (regexp)
+        (string-match-p regexp line))
+      `(,(concat "\\`\\(?:City of \\)?" city
+                 "\\(?: North\\| South\\| East\\| West\\)?"
+                 "\\(?: - [[:alpha:] ’'.,-]+\\)?\\.?\\'")
+        "\\`Alerts for:"
+        "\\`Weather Alerts for:"
+        "\\`In effect for:\\'"
+        "\\`.*\\(?:Advisory\\|Statement\\|Watch\\|Warning\\).*in effect for:"
+        "\\`.*\\(?:Advisory\\|Statement\\|Watch\\|Warning\\).*ended for:"
+        "\\`Please continue to monitor"
+        "\\`For more information:"
+        "\\`https?://"
+        "\\`Regional ATOM"
+        "\\`ontario\\.ca"
+        "\\`twitter\\.com"
+        "\\`For road conditions"
+        "tweet reports"
+        "#ONStorm"
+        "\\`ONstorm@ec\\.gc\\.ca"
+        "\\`getprepared\\.gc\\.ca\\.?\\'"
+        "grey icon"
+        "\\`Yellow Warnings\\'"
+        "yellow icon"
+        "\\`Orange Warnings\\'"
+        "orange icon"
+        "\\`Red Warnings\\'"
+        "red icon"
+        "\\`For more information about the alerting program"
+        "\\`Colour-coded Weather Alerts")))))
 
 (defun weather-alert--clean-alert (text)
   "Clean full Environment Canada alert TEXT."
@@ -501,6 +518,23 @@
         (text-scale-increase 1)))
 
     (switch-to-buffer buffer)))
+
+(defun wx-location (city)
+  "Set the weather location to CITY for the current session."
+  (interactive
+   (list (completing-read
+          (format "Weather location (default %s): "
+                  weather-alert-city)
+          weather-alert-locations nil t nil nil
+          weather-alert-city)))
+  (pcase-let ((`(,name ,code ,region ,waterways)
+               (or (assoc city weather-alert-locations)
+                   (user-error "Unknown weather location: %s" city))))
+    (setq weather-alert-city name
+          weather-alert-city-code code
+          weather-alert-region-code region
+          weather-alert-waterways waterways)
+    (message "Weather location: %s (%s)" name region)))
 
 (provide 'weather-alert)
 

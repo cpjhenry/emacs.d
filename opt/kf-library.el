@@ -1652,66 +1652,6 @@ and see also https://www.markdownguide.org/cheat-sheet/ and
 of course https://daringfireball.net/projects/markdown/syntax.
 ")
 
-(defconst kf-mediawiki-help "See:
-
-  - https://www.mediawiki.org/wiki/Help:Formatting
-  - https://www.mediawiki.org/wiki/Help:Links
-  - https://www.mediawiki.org/wiki/Help:Images
-  - https://www.mediawiki.org/wiki/Help:Tables
-  - https://www.mediawiki.org/wiki/Help:Lists
-
-Now, the quick reference.
-
-Formatting:
-
-  ''Italics''
-
-  '''Bold'''
-
-  '''''bold & italic'''''
-
-  <nowiki>no [[wiki]] ''markup''</nowiki>
-
-Links:
-
-  https://www.mediawiki.org/wiki/Help:Links
-
-  [[Some:Internal Page|link text]]
-
-  [https://example.com external link text]
-
-Lists:
-
-  Itemized lists use \"*\"s; enumerated lists use \"#\"s.
-
-  ; item
-  : definition
-  ; item 2
-  : definition 2
-
-  : Single indent
-  :: Double indent
-  ::::: Multiple indent
-
-  Start a line with a space to get preformatted text;
-  other wiki markup is still valid in preformatted text.
-
-Headings and separators:
-
-  == Heading Level 2 ==
-  === Heading Level 3 ===
-  (etc; do not do Level 1, as that is page name)
-
-  Horizontal rule: use \"----\" on a line by itself.
-
-Images:
-
-  [[File:filename.extension|options|caption]]
-
-  Some options: \"border\", \"frame\", \"thumb\", \"50px\", etc.
-  There can be many options, each separated by pipe.
-")
-
 (kf-gen-displayer kf-markdown-help
                  "Did the dealer give you good trade-in value for your LaTeX?"
                  "*Markdown: so many different ways to be portable!*")

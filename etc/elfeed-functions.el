@@ -1,4 +1,4 @@
-;;; elfeed-functions.el --- Elfeed routines
+;;; elfeed-functions.el --- Elfeed routines  -*- lexical-binding: t; -*-
 ;;; Commentary:
 
 ;;; Code:
