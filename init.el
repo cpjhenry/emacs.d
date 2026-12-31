@@ -145,6 +145,13 @@
         package-gnupghome-dir (expand-file-name "var/elpa/" user-emacs-directory))
 
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
+
+;; Prevent the new-package count from inheriting the default face's
+;; background in the mode line.
+(with-eval-after-load 'package
+  (set-face-attribute 'package-mode-line-new nil
+                      :inherit 'bold))
+
 (package-initialize)
 
 (unless (package-installed-p 'use-package)
@@ -632,7 +639,7 @@
   (doom-modeline-continuous-word-count-modes
    '(markdown-mode gfm-mode org-mode text-mode))
   (doom-modeline-enable-word-count t)
-  (doom-modeline-hud t)
+  (doom-modeline-hud nil)
   (doom-modeline-icon nil)
   (doom-modeline-position-column-line-format '("(%l,%c)"))
   (doom-modeline-project-name t)
@@ -1398,10 +1405,7 @@
 (use-package normalize-text ; usr/
   :ensure nil
   :bind (:map text-mode-map
-              ("C-c x n" . normalize-text-dwim)
-         :map org-mode-map
-              ("M-q"     . normalize-text-org-unfill-dwim)
-              ("C-c x u" . normalize-text-org-unfill)))
+              ("C-c x n" . normalize-text-dwim)))
 
 (use-package number-lines ; usr/
   :ensure nil
@@ -1742,6 +1746,10 @@
 
    ("M-["        . org-previous-visible-heading)
    ("M-]"        . my/org-end-of-subtree)
+
+   ("M-q"	 . normalize-text-org-unfill-dwim)
+   ("C-c x u"	 . normalize-text-org-unfill)
+
    ("C-c o ^"    . my/org-sort)
    ("C-c o c"    . org-check-misformatted-subtree)
    ("C-c o f"    . cpj/org-normalize-fractions)

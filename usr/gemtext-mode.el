@@ -13,15 +13,8 @@
 ;;
 ;; Typography
 ;;
-;; The following ASCII sequences are translated into their Unicode
-;; equivalents, as defined in `gemtext-typography-alist':
-;;
-;;   --- — Em dash
-;;   -- – En dash
-;;   ... … Horizontal ellipsis
-;;   (c) © Copyright sign
-;;   (r) ® Registered sign
-;;   (tm) ™ Trade mark sign
+;; ASCII sequences are translated into their Unicode equivalents, as
+;; defined in `gemtext-typography-alist'.
 ;;
 ;; The Gemtext menu replaces the current line's prefix and positions
 ;; point before its body. Plain text clears the prefix. Use the fence
