@@ -2338,6 +2338,7 @@ Preserve Org links and report the number of fractions replaced."
              ind-diagnostics)
   :custom
   (ind-show-lodge-dates t)
+  (ind-masonic-start-date user-masonic-start-date)
   :config
   (dolist (lodge user-lodges)
     (add-to-list 'ind-lodge-dates lodge t)))

@@ -626,7 +626,7 @@ Example:
     (message "Moved %d recipes to %s"
              (length recipes) target-file)))
 
-;; add longdash
+;; Teach org-latex about long dashes
 (defun cpj/org-latex-longdash (text backend _info)
   "Render exactly four consecutive hyphens as four joined em dashes."
   (if (org-export-derived-backend-p backend 'latex)

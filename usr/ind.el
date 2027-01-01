@@ -31,12 +31,19 @@
 ;; After Present.
 ;;
 ;; A separate Masonic concordance includes Anno Lucis, Anno
-;; Inventionis, and Anno Foederis. The extended display can
-;; optionally include the ages of selected historic and present
-;; lodges or similar organizations; this is disabled by default and
-;; controlled by `ind-show-lodge-dates'. The default entries may be
-;; extended or replaced through `ind-lodge-dates’ to reflect locally
-;; relevant institutions.
+;; Inventionis, Anno Depositionis, Anno Ordinis, and Anno
+;; Foederis, as applicable.
+;;
+;; The extended display may also include completed years of
+;; Masonic membership (YAM), calculated from the date of
+;; initiation specified by `ind-masonic-start-date'.
+;;
+;; The ages of selected historic and present Lodges or similar
+;; organizations may be displayed by enabling `ind-show-lodge-dates'.
+;; The default entries may be extended or replaced through
+;; `ind-lodge-dates' to reflect locally relevant institutions.
+;;
+;; Both optional features are disabled by default.
 ;;
 ;; `ind-diagnostics’ displays annual calendrical diagnostics inherited
 ;; from the verbose output of the author’s original Bash
@@ -170,6 +177,17 @@ The default entries are Masonic Grand Lodges, but the list may
 be extended or replaced with locally relevant Lodges or other
 organizations."
   :type '(alist :key-type string :value-type integer)
+  :group 'ind)
+
+(defcustom ind-masonic-start-date nil
+  "Gregorian date from which to count completed years as a Mason.
+
+Use (MONTH DAY YEAR), or nil to omit YAM from the extended
+display."
+  :type '(choice (const :tag "Omit YAM" nil)
+                 (list (integer :tag "Month")
+                       (integer :tag "Day")
+                       (integer :tag "Year")))
   :group 'ind)
 
 (defun ind--two-column-line (left right)
@@ -597,8 +615,12 @@ calendar."
       (calendar-absolute-from-gregorian reference)))
 
 (defun ind--auc-year (date)
-  "Return the Ab Urbe Condita year for Gregorian DATE."
-  (+ (calendar-extract-year date) 753))
+  "Return the Ab Urbe Condita year for Gregorian DATE.
+The year begins on January 1 of the Julian calendar."
+  (+ 753
+     (calendar-extract-year
+      (calendar-julian-from-absolute
+       (calendar-absolute-from-gregorian date)))))
 
 (defun ind--nabonassar-year (date)
   "Return the Nabonassarian era year for DATE.
@@ -606,9 +628,9 @@ calendar."
 The Era of Nabonassar uses Egyptian years of exactly 365 days,
 without intercalation, from the epoch 26 February 747 BCE
 (Julian)."
-  (1+ (/ (- (calendar-absolute-from-gregorian date)
-            ind--nabonassar-epoch)
-         365)))
+  (1+ (floor (- (calendar-absolute-from-gregorian date)
+                ind--nabonassar-epoch)
+             365)))
 
 (defun ind--diocletian-year (date)
   "Return the Diocletian Era year for Gregorian DATE.
@@ -878,11 +900,34 @@ Traditionally marks the covenant made with Abraham."
              (format "%4d" (- year founded))))))
       ind-lodge-dates))))
 
+(defun ind--yam-line (date)
+  "Return completed years as a Mason on Gregorian DATE.
+
+Return nil if `ind-masonic-start-date' is unset or DATE
+precedes that anniversary's original date."
+  (when ind-masonic-start-date
+    (pcase-let* ((`(,month ,day ,year) date)
+                 (`(,m ,d ,y) ind-masonic-start-date)
+                 (before (or (< month m)
+                             (and (= month m)
+                                  (< day d))))
+                 (years (- year y (if before 1 0))))
+      (when (>= years 0)
+        (ind--era-line "Years a Mason" "YAM" years)))))
+
 ;;; Diagnostics
 
 (defun ind--golden-number (year)
   "Return the golden number for Gregorian YEAR."
   (1+ (% year 19)))
+
+(defun ind--solar-cycle (year)
+  "Return the Julian solar cycle number for Gregorian YEAR.
+
+The solar cycle is a period of 28 years, after which weekdays
+and leap years recur in the same sequence in the Julian calendar.
+The cycle is numbered from 1 through 28."
+  (1+ (mod (+ year 8) 28)))
 
 (defun ind--epact (year)
   "Return the traditional epact for Gregorian YEAR."
@@ -1100,6 +1145,10 @@ DATE defaults to the current Gregorian date."
         (number-to-string
          (ind--golden-number year)))
        (ind--two-column-line
+        "Solar cycle (Julian)"
+        (number-to-string
+         (ind--solar-cycle year)))
+       (ind--two-column-line
         "Julian delta"
         (number-to-string
          (ind--julian-delta date)))
@@ -1242,7 +1291,8 @@ optional Lodge dates."
        (ind--anno-inventionis-line date)
        (ind--anno-depositionis-line date)
        (ind--anno-ordinis-line date)
-       (ind--anno-foederis-line date)))
+       (ind--anno-foederis-line date)
+       (ind--yam-line date)))
 
     (when (and extended ind-show-lodge-dates)
       (when-let* ((lodges (ind--lodge-lines date)))
