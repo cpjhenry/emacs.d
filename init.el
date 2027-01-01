@@ -437,8 +437,7 @@
 
 ;; Files and saving
 (setopt auto-save-default nil
-        auto-save-list-file-prefix
-        (expand-file-name "var/auto-save/" user-emacs-directory)
+        auto-save-list-file-prefix (expand-file-name "var/auto-save/" user-emacs-directory)
         auto-save-no-message nil
         auto-save-visited-interval 60
         create-lockfiles nil
