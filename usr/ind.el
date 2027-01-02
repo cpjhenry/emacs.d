@@ -913,7 +913,9 @@ precedes that anniversary's original date."
                                   (< day d))))
                  (years (- year y (if before 1 0))))
       (when (>= years 0)
-        (ind--era-line "Years a Mason" "YAM" years)))))
+        (ind--two-column-line
+         "Years a Mason"
+         (format "%4d" years))))))
 
 ;;; Diagnostics
 
@@ -1291,12 +1293,16 @@ optional Lodge dates."
        (ind--anno-inventionis-line date)
        (ind--anno-depositionis-line date)
        (ind--anno-ordinis-line date)
-       (ind--anno-foederis-line date)
-       (ind--yam-line date)))
+       (ind--anno-foederis-line date)))
 
-    (when (and extended ind-show-lodge-dates)
-      (when-let* ((lodges (ind--lodge-lines date)))
-	(cons "" lodges))))))
+    (when extended
+      (when-let* ((lines
+		   (delq nil
+                         (append
+			  (when ind-show-lodge-dates
+			    (ind--lodge-lines date))
+			  (list (ind--yam-line date))))))
+        (cons "" lines))))))
 
 (defun ind-summary-string (&optional extended date)
   "Return the daily `ind' summary as a string.
