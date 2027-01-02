@@ -9,19 +9,6 @@
 (declare-function markdown-preview "markdown-mode")
 (declare-function toggle-fill-column-center "filesandbuffers")
 
-;; (defun wx-alert (&rest _ignore)
-;;   "Weather forecast from Environment Canada."
-;;   (interactive)
-;;   (switch-to-buffer "*WX*")
-;;   (shell-command "alert -sfml" (current-buffer))
-;;   (text-scale-increase 1)
-;;   (form-feed-st-mode)
-;;   (view-mode))
-
-;; (defun wx () "Local weather."
-;;   (interactive)
-;;   (shell-command "alert -d"))
-
 (defun wttr () "Local weather / forecast."
   (interactive)
   (switch-to-buffer "*wttr*")
@@ -104,5 +91,5 @@
 
 ;;; scripts.el ends here
 
-; LocalWords:  cbc sfm slashdot fw uf wttr aries perl eof az ccal
-; LocalWords:  filesandbuffers sfml chinese
+; LocalWords:  cbc sfm slashdot fw uf wttr aries perl eof az ccal wx
+; LocalWords:  filesandbuffers sfml chinese natbu
