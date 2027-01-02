@@ -55,6 +55,12 @@ Leave threshold management to GCMH when enabled."
 (add-to-list 'native-comp-jit-compilation-deny-list
              "[/\\\\]\\.dir-locals\\.el\\'")
 
+;; PDF Tools has historically exhibited compilation problems
+;; during bulk package upgrades.  Retain byte compilation and
+;; avoid asynchronous native compilation of its Lisp libraries.
+(add-to-list 'native-comp-jit-compilation-deny-list
+             "[/\\\\]pdf-tools-[^/\\\\]+[/\\\\]")
+
 ;; Emacs Plus supplies LIBRARY_PATH through the application bundle.
 ;; The installed build already provides the required library search
 ;; paths through `native-comp-driver-options'.  Avoid exporting these

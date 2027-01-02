@@ -98,7 +98,6 @@
   "Run my backup routine asynchronously in Bash."
   (interactive)
   (let ((shell-command-switch "-ic"))
-    ;(async-shell-command "source \"$HOME/.bash_logout\"" "*natbu*")
     (async-shell-command "natbu" "*natbu*"))
   (with-current-buffer "*natbu*"
     (local-set-key (kbd "q") #'quit-window)))
